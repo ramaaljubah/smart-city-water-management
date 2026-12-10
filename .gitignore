@@ -1,0 +1,38 @@
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+env/
+
+# Environment secrets
+.env
+.env.*
+!.env.example
+
+# Local databases
+*.db
+*.sqlite3
+
+# Testing and cache
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# Frontend dependencies
+node_modules/
+dist/
+
+# Operating system
+.DS_Store
+Thumbs.db
+
+# Editor
+.idea/
+
+# Reference documents remain local
+# Codex can read them, but they won't be uploaded
+docs/reference/
