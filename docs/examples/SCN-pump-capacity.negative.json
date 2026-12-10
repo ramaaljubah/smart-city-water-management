@@ -1,0 +1,390 @@
+{
+  "scenario_id": "SCN-pump-capacity",
+  "variant": "negative",
+  "note": "Partner side = LOCAL MOCK.",
+  "messages": [
+    {
+      "direction": "in",
+      "channel": "external",
+      "origin": "local-mock",
+      "accepted": 1,
+      "errors": [],
+      "envelope": {
+        "schema_version": "3.0",
+        "message_id": "2f83de60-b240-4ba1-ba61-5c664422f9f2",
+        "message_type": "event",
+        "source_module": "energy",
+        "source_agent_id": "energy.energy-monitoring",
+        "target_module": "water",
+        "correlation_id": "ca91e744-4013-42d2-a6bc-2ac279d79a5e",
+        "timestamp": "2026-12-10T19:44:12+02:00",
+        "simulated": true,
+        "scenario_id": "SCN-pump-capacity",
+        "payload": {
+          "facility_id": "FAC-DEMO-03",
+          "supply_state": "available",
+          "backup_state": "unavailable",
+          "available_kw": 15,
+          "observed_at": "2026-12-10T19:44:12+02:00",
+          "valid_until": "2026-12-10T19:54:12+02:00",
+          "source_ref": "FIX-POWER-03",
+          "asset_id": "PUMP-DEMO-01"
+        },
+        "relationship_id": "R14",
+        "event_type": "energy.supply.status"
+      }
+    },
+    {
+      "direction": "out",
+      "channel": "external",
+      "origin": "water",
+      "accepted": 1,
+      "errors": [],
+      "envelope": {
+        "schema_version": "3.0",
+        "message_id": "21905728-9016-471e-b168-74dd62173ac0",
+        "message_type": "task_request",
+        "source_module": "water",
+        "source_agent_id": "water.distribution-load",
+        "target_module": "energy",
+        "correlation_id": "ca91e744-4013-42d2-a6bc-2ac279d79a5e",
+        "timestamp": "2026-12-10T19:44:12+02:00",
+        "simulated": true,
+        "scenario_id": "SCN-pump-capacity",
+        "payload": {
+          "task_type": "energy.capacity.assess",
+          "facility_id": "FAC-DEMO-03",
+          "asset_id": "PUMP-DEMO-01",
+          "required_kw": 20,
+          "window_start": "2026-12-10T19:44:12+02:00",
+          "window_end": "2026-12-10T20:36:12+02:00"
+        },
+        "relationship_id": "R14",
+        "task_id": "f8661ec5-94f3-4eef-9f71-21d49ee1ab8a"
+      }
+    },
+    {
+      "direction": "in",
+      "channel": "external",
+      "origin": "local-mock",
+      "accepted": 1,
+      "errors": [],
+      "envelope": {
+        "schema_version": "3.0",
+        "message_id": "09598b34-a5cb-427c-a6dd-13ec2d780174",
+        "message_type": "task_ack",
+        "source_module": "energy",
+        "source_agent_id": "energy.energy-optimization",
+        "target_module": "water",
+        "correlation_id": "ca91e744-4013-42d2-a6bc-2ac279d79a5e",
+        "timestamp": "2026-12-10T19:44:12+02:00",
+        "simulated": true,
+        "scenario_id": "SCN-pump-capacity",
+        "payload": {
+          "task_type": "energy.capacity.assess"
+        },
+        "relationship_id": "R14",
+        "task_id": "f8661ec5-94f3-4eef-9f71-21d49ee1ab8a",
+        "status": "accepted"
+      }
+    },
+    {
+      "direction": "in",
+      "channel": "external",
+      "origin": "local-mock",
+      "accepted": 1,
+      "errors": [],
+      "envelope": {
+        "schema_version": "3.0",
+        "message_id": "26096d34-9943-44a5-8638-a3d2ac169fb8",
+        "message_type": "task_status",
+        "source_module": "energy",
+        "source_agent_id": "energy.energy-optimization",
+        "target_module": "water",
+        "correlation_id": "ca91e744-4013-42d2-a6bc-2ac279d79a5e",
+        "timestamp": "2026-12-10T19:44:12+02:00",
+        "simulated": true,
+        "scenario_id": "SCN-pump-capacity",
+        "payload": {
+          "task_type": "energy.capacity.assess",
+          "capacity_state": "insufficient",
+          "available_kw": 15.0,
+          "valid_until": "2026-12-10T19:54:12+02:00",
+          "source_ref": "FIX-POWER-03"
+        },
+        "relationship_id": "R14",
+        "task_id": "f8661ec5-94f3-4eef-9f71-21d49ee1ab8a",
+        "status": "completed"
+      }
+    },
+    {
+      "direction": "out",
+      "channel": "internal",
+      "origin": "water",
+      "accepted": 1,
+      "errors": [],
+      "envelope": {
+        "schema_version": "3.0",
+        "message_id": "01073f2e-3f29-46b6-b125-cf4d97d52c76",
+        "message_type": "agent_activity",
+        "source_module": "water",
+        "source_agent_id": "water.distribution-load",
+        "target_module": "platform",
+        "correlation_id": "ca91e744-4013-42d2-a6bc-2ac279d79a5e",
+        "timestamp": "2026-12-10T19:44:12+02:00",
+        "simulated": true,
+        "scenario_id": "SCN-pump-capacity",
+        "payload": {
+          "action": "local_decision",
+          "summary": "HOLD: capacity insufficient: required 20 kW, available 15.0 kW"
+        },
+        "status": "waiting"
+      }
+    },
+    {
+      "direction": "out",
+      "channel": "external",
+      "origin": "water",
+      "accepted": 1,
+      "errors": [],
+      "envelope": {
+        "schema_version": "3.0",
+        "message_id": "3629c614-938f-4527-9f26-b11a571d82ab",
+        "message_type": "task_request",
+        "source_module": "water",
+        "source_agent_id": "water.distribution-load",
+        "target_module": "energy",
+        "correlation_id": "ca91e744-4013-42d2-a6bc-2ac279d79a5e",
+        "timestamp": "2026-12-10T19:55:12+02:00",
+        "simulated": true,
+        "scenario_id": "SCN-pump-capacity",
+        "payload": {
+          "task_type": "energy.capacity.assess",
+          "facility_id": "FAC-DEMO-03",
+          "asset_id": "PUMP-DEMO-01",
+          "required_kw": 12,
+          "window_start": "2026-12-10T19:55:12+02:00",
+          "window_end": "2026-12-10T20:47:12+02:00"
+        },
+        "relationship_id": "R14",
+        "task_id": "678fcfed-8f88-457c-966b-ed65640e5213"
+      }
+    },
+    {
+      "direction": "in",
+      "channel": "external",
+      "origin": "local-mock",
+      "accepted": 1,
+      "errors": [],
+      "envelope": {
+        "schema_version": "3.0",
+        "message_id": "d4f8b637-0407-40e0-bb3b-af2f8b2b46df",
+        "message_type": "task_ack",
+        "source_module": "energy",
+        "source_agent_id": "energy.energy-optimization",
+        "target_module": "water",
+        "correlation_id": "ca91e744-4013-42d2-a6bc-2ac279d79a5e",
+        "timestamp": "2026-12-10T19:55:12+02:00",
+        "simulated": true,
+        "scenario_id": "SCN-pump-capacity",
+        "payload": {
+          "task_type": "energy.capacity.assess"
+        },
+        "relationship_id": "R14",
+        "task_id": "678fcfed-8f88-457c-966b-ed65640e5213",
+        "status": "accepted"
+      }
+    },
+    {
+      "direction": "in",
+      "channel": "external",
+      "origin": "local-mock",
+      "accepted": 1,
+      "errors": [],
+      "envelope": {
+        "schema_version": "3.0",
+        "message_id": "c2c0d082-b6d9-41c5-82f9-0f11a21bb820",
+        "message_type": "task_status",
+        "source_module": "energy",
+        "source_agent_id": "energy.energy-optimization",
+        "target_module": "water",
+        "correlation_id": "ca91e744-4013-42d2-a6bc-2ac279d79a5e",
+        "timestamp": "2026-12-10T19:55:12+02:00",
+        "simulated": true,
+        "scenario_id": "SCN-pump-capacity",
+        "payload": {
+          "task_type": "energy.capacity.assess",
+          "capacity_state": "available",
+          "available_kw": 15.0,
+          "valid_until": "2026-12-10T20:05:12+02:00",
+          "source_ref": "FIX-POWER-03"
+        },
+        "relationship_id": "R14",
+        "task_id": "678fcfed-8f88-457c-966b-ed65640e5213",
+        "status": "completed"
+      }
+    },
+    {
+      "direction": "out",
+      "channel": "internal",
+      "origin": "water",
+      "accepted": 1,
+      "errors": [],
+      "envelope": {
+        "schema_version": "3.0",
+        "message_id": "dd01e279-a165-4876-a894-bad48b01205d",
+        "message_type": "agent_activity",
+        "source_module": "water",
+        "source_agent_id": "water.distribution-load",
+        "target_module": "platform",
+        "correlation_id": "ca91e744-4013-42d2-a6bc-2ac279d79a5e",
+        "timestamp": "2026-12-10T19:55:12+02:00",
+        "simulated": true,
+        "scenario_id": "SCN-pump-capacity",
+        "payload": {
+          "action": "local_decision",
+          "summary": "HOLD: E1 supply status is expired"
+        },
+        "status": "waiting"
+      }
+    },
+    {
+      "direction": "in",
+      "channel": "external",
+      "origin": "local-mock",
+      "accepted": 1,
+      "errors": [],
+      "envelope": {
+        "schema_version": "3.0",
+        "message_id": "1d851411-e01a-4e2a-b595-0885ee4a00c2",
+        "message_type": "event",
+        "source_module": "energy",
+        "source_agent_id": "energy.energy-monitoring",
+        "target_module": "water",
+        "correlation_id": "ca91e744-4013-42d2-a6bc-2ac279d79a5e",
+        "timestamp": "2026-12-10T19:55:12+02:00",
+        "simulated": true,
+        "scenario_id": "SCN-pump-capacity",
+        "payload": {
+          "facility_id": "FAC-DEMO-03",
+          "supply_state": "available",
+          "backup_state": "unavailable",
+          "available_kw": 15,
+          "observed_at": "2026-12-10T19:55:12+02:00",
+          "valid_until": "2026-12-10T20:05:12+02:00",
+          "source_ref": "FIX-POWER-03",
+          "asset_id": "PUMP-DEMO-01"
+        },
+        "relationship_id": "R14",
+        "event_type": "energy.supply.status"
+      }
+    },
+    {
+      "direction": "out",
+      "channel": "external",
+      "origin": "water",
+      "accepted": 1,
+      "errors": [],
+      "envelope": {
+        "schema_version": "3.0",
+        "message_id": "dcf4f45c-4d67-4b5d-8178-887319fd9d51",
+        "message_type": "task_request",
+        "source_module": "water",
+        "source_agent_id": "water.distribution-load",
+        "target_module": "energy",
+        "correlation_id": "ca91e744-4013-42d2-a6bc-2ac279d79a5e",
+        "timestamp": "2026-12-10T19:55:12+02:00",
+        "simulated": true,
+        "scenario_id": "SCN-pump-capacity",
+        "payload": {
+          "task_type": "energy.capacity.assess",
+          "facility_id": "FAC-DEMO-03",
+          "asset_id": "PUMP-DEMO-01",
+          "required_kw": 12,
+          "window_start": "2026-12-10T19:55:12+02:00",
+          "window_end": "2026-12-10T20:47:12+02:00"
+        },
+        "relationship_id": "R14",
+        "task_id": "9aeaee91-afa3-41ef-87ce-1fcd486f43d8"
+      }
+    },
+    {
+      "direction": "in",
+      "channel": "external",
+      "origin": "local-mock",
+      "accepted": 1,
+      "errors": [],
+      "envelope": {
+        "schema_version": "3.0",
+        "message_id": "787ccc4d-6a3c-4ee3-85fd-a7220ba96db7",
+        "message_type": "task_ack",
+        "source_module": "energy",
+        "source_agent_id": "energy.energy-optimization",
+        "target_module": "water",
+        "correlation_id": "ca91e744-4013-42d2-a6bc-2ac279d79a5e",
+        "timestamp": "2026-12-10T19:55:12+02:00",
+        "simulated": true,
+        "scenario_id": "SCN-pump-capacity",
+        "payload": {
+          "task_type": "energy.capacity.assess"
+        },
+        "relationship_id": "R14",
+        "task_id": "9aeaee91-afa3-41ef-87ce-1fcd486f43d8",
+        "status": "accepted"
+      }
+    },
+    {
+      "direction": "in",
+      "channel": "external",
+      "origin": "local-mock",
+      "accepted": 1,
+      "errors": [],
+      "envelope": {
+        "schema_version": "3.0",
+        "message_id": "c7d72cf3-e222-4d68-ad65-f1cd4b05b53d",
+        "message_type": "task_status",
+        "source_module": "energy",
+        "source_agent_id": "energy.energy-optimization",
+        "target_module": "water",
+        "correlation_id": "ca91e744-4013-42d2-a6bc-2ac279d79a5e",
+        "timestamp": "2026-12-10T19:55:12+02:00",
+        "simulated": true,
+        "scenario_id": "SCN-pump-capacity",
+        "payload": {
+          "task_type": "energy.capacity.assess",
+          "capacity_state": "unknown",
+          "available_kw": null,
+          "valid_until": "2026-12-10T20:05:12+02:00",
+          "source_ref": "FIX-POWER-03"
+        },
+        "relationship_id": "R14",
+        "task_id": "9aeaee91-afa3-41ef-87ce-1fcd486f43d8",
+        "status": "completed"
+      }
+    },
+    {
+      "direction": "out",
+      "channel": "internal",
+      "origin": "water",
+      "accepted": 1,
+      "errors": [],
+      "envelope": {
+        "schema_version": "3.0",
+        "message_id": "c958b090-b1ae-4788-aac2-e34a1353acd6",
+        "message_type": "agent_activity",
+        "source_module": "water",
+        "source_agent_id": "water.distribution-load",
+        "target_module": "platform",
+        "correlation_id": "ca91e744-4013-42d2-a6bc-2ac279d79a5e",
+        "timestamp": "2026-12-10T19:55:12+02:00",
+        "simulated": true,
+        "scenario_id": "SCN-pump-capacity",
+        "payload": {
+          "action": "local_decision",
+          "summary": "HOLD: capacity unknown: required 12 kW, available None kW"
+        },
+        "status": "waiting"
+      }
+    }
+  ]
+}

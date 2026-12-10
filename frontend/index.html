@@ -1,0 +1,155 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Smart City · Water Management</title>
+<link rel="stylesheet" href="/static/styles.css">
+</head>
+<body>
+<header class="topbar">
+  <div class="brand">
+    <div class="logo" aria-hidden="true">
+      <svg viewBox="0 0 24 24"><path d="M12 2.5c3.6 4.6 6.5 8.2 6.5 11.6A6.5 6.5 0 0 1 5.5 14.1C5.5 10.7 8.4 7.1 12 2.5z"/></svg>
+    </div>
+    <div>
+      <h1>Water Management <span class="ar">إدارة المياه</span></h1>
+      <p class="sub">Smart City Multi-Agent Ecosystem · module <code>water</code> · contract V3.0</p>
+    </div>
+  </div>
+  <div class="topstatus">
+    <span id="netStatus" class="pill">—</span>
+    <span id="modeBadge" class="pill warn" title="Partner responses come from local mocks">LOCAL MOCK PARTNERS</span>
+    <span class="clock" id="simTime">—</span>
+    <button class="ghost" id="resetBtn" title="Reset synthetic data">Reset data</button>
+  </div>
+</header>
+
+<nav class="tabs" role="tablist">
+  <button data-tab="dashboard" class="active">Dashboard</button>
+  <button data-tab="map">City map</button>
+  <button data-tab="agents">Agents</button>
+  <button data-tab="integrations">Integrations</button>
+  <button data-tab="citizen">Citizen portal</button>
+  <button data-tab="simulation">Crisis simulation</button>
+  <button data-tab="log">Message log</button>
+</nav>
+
+<main>
+  <!-- DASHBOARD -->
+  <section id="tab-dashboard" class="tab active">
+    <div class="kpis" id="kpis"></div>
+    <div class="grid two">
+      <div class="card"><h2>Pipe pressure &amp; flow <small>W1</small></h2><div id="pipesTable"></div></div>
+      <div class="card"><h2>Water quality by zone <small>W2</small></h2><div id="qualityTable"></div></div>
+    </div>
+    <div class="grid three">
+      <div class="card"><h2>Tank levels</h2><div id="tanks"></div></div>
+      <div class="card span2"><h2>Zone availability &amp; service <small>W3 · W5</small></h2><div id="zonesTable"></div></div>
+    </div>
+    <div class="card"><h2>Active incidents</h2><div id="incidents"></div></div>
+  </section>
+
+  <!-- MAP -->
+  <section id="tab-map" class="tab">
+    <div class="grid map-layout">
+      <div class="card map-card">
+        <h2>Synthetic water network <small>schematic · not to scale of real infrastructure</small></h2>
+        <svg id="map" viewBox="0 0 900 640" role="img" aria-label="City water network map"></svg>
+        <div class="legend">
+          <span><i class="lg pipe"></i>Pipe</span><span><i class="lg pipe leak"></i>Leak</span>
+          <span><i class="lg road"></i>Road segment</span><span><i class="lg road closed"></i>Closed (T2)</span>
+          <span><i class="lg dot hyd"></i>Dedicated hydrant</span><span><i class="lg sq"></i>Tank</span>
+          <span><i class="lg dot inc"></i>Incident</span><span><i class="lg route"></i>Repair route (T5)</span>
+        </div>
+      </div>
+      <div class="card"><h2>Details</h2><div id="mapDetail" class="muted">Select an element on the map.</div>
+        <h2 class="mt">Maintenance <small>W4</small></h2><div id="maintList"></div></div>
+    </div>
+  </section>
+
+  <!-- AGENTS -->
+  <section id="tab-agents" class="tab">
+    <div class="agents" id="agentCards"></div>
+    <div class="grid two">
+      <div class="card"><h2>Internal collaboration lanes</h2><svg id="lanes" viewBox="0 0 520 360"></svg>
+        <p class="muted small">Line thickness = number of hand-offs actually sent through the shared adapter.</p></div>
+      <div class="card"><h2>Live activity</h2><div id="activity" class="feed"></div></div>
+    </div>
+    <div class="card"><h2>Tasks</h2><div id="tasks"></div></div>
+  </section>
+
+  <!-- INTEGRATIONS -->
+  <section id="tab-integrations" class="tab">
+    <div class="notice" id="evidenceNote"></div>
+    <div class="card"><h2>Cross-sector links</h2><div id="links"></div></div>
+    <div class="card"><h2>Scenario test runs</h2><div id="runs"></div></div>
+  </section>
+
+  <!-- CITIZEN -->
+  <section id="tab-citizen" class="tab">
+    <div class="grid two">
+      <div class="card">
+        <h2>Report a water problem</h2>
+        <p class="muted small">Synthetic reports only. Do not enter names, phone numbers, e-mails or addresses — they are rejected.</p>
+        <form id="reportForm" class="form">
+          <label>Category<select name="category">
+            <option value="leak">Leak / water on street</option><option value="burst_pipe">Burst pipe</option>
+            <option value="low_pressure">Low pressure</option><option value="no_water">No water</option>
+            <option value="discolored_water">Discoloured water</option><option value="taste_odor">Taste / odour</option>
+            <option value="other">Other</option></select></label>
+          <label>Zone<select name="zone_id" id="zoneSelect"></select></label>
+          <label>Asset (optional)<select name="asset_id" id="assetSelect"><option value="">—</option></select></label>
+          <label>Description<textarea name="description" maxlength="500" rows="3" placeholder="What did you observe?"></textarea></label>
+          <button type="submit">Submit report</button>
+          <div id="reportResult" class="result"></div>
+        </form>
+        <h2 class="mt">Track a report</h2>
+        <div class="row"><input id="trackId" placeholder="RPT-…"><button class="ghost" id="trackBtn">Track</button></div>
+        <div id="trackResult" class="result"></div>
+      </div>
+      <div class="card"><h2>Public service status</h2><div id="publicStatus"></div>
+        <h2 class="mt">Notices</h2><div id="notices" class="feed"></div></div>
+    </div>
+    <div class="card"><h2>Reports</h2><div id="reports"></div></div>
+  </section>
+
+  <!-- SIMULATION -->
+  <section id="tab-simulation" class="tab">
+    <div class="notice">Each scenario resets the synthetic data, then drives the real agents through the shared adapter.
+      Partner responses come from <b>local mocks</b> that follow the V3.0 contracts — this is not joint-test evidence.</div>
+    <div class="scenarios" id="scenarios"></div>
+    <div class="card"><h2>Last run</h2><div id="runResult" class="muted">Run a scenario.</div></div>
+    <div class="card"><h2>Manual controls</h2>
+      <div class="controls">
+        <div><h3>Leak (W1)</h3><select id="leakPipe"></select><button data-act="leak">Inject 2 abnormal readings</button></div>
+        <div><h3>Quality (W2)</h3><select id="qualSensor"></select><input id="turb" type="number" value="8" step="0.5"> NTU
+          <button data-act="quality">Send reading</button></div>
+        <div><h3>Energy E1 → W3 <span class="mock">mock</span></h3><input id="kw" type="number" value="15"> kW
+          <button data-act="e1">Publish supply status</button></div>
+        <div><h3>Pump capacity W3 → E5</h3><input id="reqkw" type="number" value="12"> kW <button data-act="pump">Request assessment</button></div>
+        <div><h3>Hydrants C3 → W1 <span class="mock">mock</span></h3><input id="radius" type="number" value="200"> m
+          <button data-act="hydrant">Query near 31.53, 35.10</button></div>
+        <div><h3>Irrigation A4 → W3 <span class="mock">mock</span></h3><input id="m3" type="number" value="12"> m³
+          <button data-act="irrigation">Assess ZONE-DEMO-01</button></div>
+        <div><h3>Waste B2 → W5 <span class="mock">mock</span></h3><select id="srcRef"><option>FIX-WATER-01</option><option>FIX-MAP-01</option></select>
+          <button data-act="review">Refer drain report</button></div>
+        <div><h3>Education W3 → ED1</h3><select id="eduZone"></select><button data-act="edu">Send consumption summary</button></div>
+      </div>
+      <pre id="manualOut" class="json small"></pre>
+    </div>
+  </section>
+
+  <!-- LOG -->
+  <section id="tab-log" class="tab">
+    <div class="card"><h2>Message log <small>every envelope through the shared adapter</small></h2>
+      <div class="row"><select id="logFilter"><option value="">All channels</option><option value="external">Cross-sector</option>
+        <option value="internal">Internal (agent_activity)</option><option value="platform">Platform</option><option value="incident">Incidents</option></select>
+        <span class="muted small">Click a row to view the JSON envelope.</span></div>
+      <div id="log"></div>
+    </div>
+  </section>
+</main>
+<script src="/static/app.js"></script>
+</body>
+</html>

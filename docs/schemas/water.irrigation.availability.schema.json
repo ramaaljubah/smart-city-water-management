@@ -1,0 +1,149 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "water/water.irrigation.availability.schema.json",
+  "title": "water.irrigation.availability",
+  "description": "EVENT W3 -> A4 (R22). Source: V3.0 payload catalog (Shared Technical Reference \u00a76).",
+  "$defs": {
+    "Point": {
+      "type": "object",
+      "required": [
+        "lat",
+        "lon"
+      ],
+      "properties": {
+        "lat": {
+          "type": "number",
+          "minimum": -90,
+          "maximum": 90
+        },
+        "lon": {
+          "type": "number",
+          "minimum": -180,
+          "maximum": 180
+        }
+      }
+    },
+    "LineString": {
+      "type": "object",
+      "required": [
+        "type",
+        "coordinates"
+      ],
+      "properties": {
+        "type": {
+          "const": "LineString"
+        },
+        "coordinates": {
+          "type": "array",
+          "minItems": 2,
+          "items": {
+            "type": "array",
+            "minItems": 2,
+            "maxItems": 2,
+            "items": {
+              "type": "number"
+            }
+          }
+        }
+      }
+    },
+    "Stop": {
+      "type": "object",
+      "required": [
+        "stop_id",
+        "lat",
+        "lon"
+      ],
+      "properties": {
+        "stop_id": {
+          "type": "string"
+        },
+        "lat": {
+          "type": "number"
+        },
+        "lon": {
+          "type": "number"
+        }
+      }
+    },
+    "Hydrant": {
+      "type": "object",
+      "required": [
+        "hydrant_id",
+        "location",
+        "pressure_kpa",
+        "observed_at",
+        "valid_until"
+      ],
+      "properties": {
+        "hydrant_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "location": {
+          "$ref": "#/$defs/Point"
+        },
+        "pressure_kpa": {
+          "type": "number"
+        },
+        "observed_at": {
+          "type": "string",
+          "format": "date-time",
+          "description": "ISO-8601 with UTC offset"
+        },
+        "valid_until": {
+          "type": "string",
+          "format": "date-time",
+          "description": "ISO-8601 with UTC offset"
+        }
+      },
+      "description": "Shape taken from the V3.0 reference example for water.hydrant.assess"
+    }
+  },
+  "type": "object",
+  "required": [
+    "zone_id",
+    "available_m3",
+    "window_start",
+    "window_end",
+    "quality_state",
+    "observed_at",
+    "valid_until"
+  ],
+  "properties": {
+    "zone_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "available_m3": {
+      "type": [
+        "number",
+        "null"
+      ]
+    },
+    "window_start": {
+      "type": "string",
+      "format": "date-time",
+      "description": "ISO-8601 with UTC offset"
+    },
+    "window_end": {
+      "type": "string",
+      "format": "date-time",
+      "description": "ISO-8601 with UTC offset"
+    },
+    "quality_state": {
+      "type": "string",
+      "minLength": 1
+    },
+    "observed_at": {
+      "type": "string",
+      "format": "date-time",
+      "description": "ISO-8601 with UTC offset"
+    },
+    "valid_until": {
+      "type": "string",
+      "format": "date-time",
+      "description": "ISO-8601 with UTC offset"
+    }
+  }
+}

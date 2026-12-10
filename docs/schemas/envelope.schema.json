@@ -1,0 +1,108 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "water/envelope.schema.json",
+  "title": "V3.0 message envelope (as used in the reference examples)",
+  "type": "object",
+  "required": [
+    "schema_version",
+    "message_id",
+    "message_type",
+    "source_module",
+    "source_agent_id",
+    "target_module",
+    "correlation_id",
+    "timestamp",
+    "simulated",
+    "payload"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": "3.0"
+    },
+    "message_id": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "message_type": {
+      "enum": [
+        "agent_activity",
+        "event",
+        "task_ack",
+        "task_request",
+        "task_status"
+      ]
+    },
+    "source_module": {
+      "type": "string"
+    },
+    "source_agent_id": {
+      "type": "string"
+    },
+    "target_module": {
+      "type": "string"
+    },
+    "correlation_id": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "timestamp": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "simulated": {
+      "const": true
+    },
+    "scenario_id": {
+      "type": "string"
+    },
+    "payload": {
+      "type": "object"
+    },
+    "relationship_id": {
+      "type": "string"
+    },
+    "event_type": {
+      "type": "string"
+    },
+    "task_id": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "status": {
+      "enum": [
+        "accepted",
+        "completed",
+        "rejected",
+        "sending",
+        "waiting"
+      ]
+    },
+    "incident_id": {
+      "type": "string"
+    },
+    "location": {
+      "$ref": "#/$defs/Point"
+    }
+  },
+  "$defs": {
+    "Point": {
+      "type": "object",
+      "required": [
+        "lat",
+        "lon"
+      ],
+      "properties": {
+        "lat": {
+          "type": "number",
+          "minimum": -90,
+          "maximum": 90
+        },
+        "lon": {
+          "type": "number",
+          "minimum": -180,
+          "maximum": 180
+        }
+      }
+    }
+  }
+}

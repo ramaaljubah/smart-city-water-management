@@ -1,0 +1,66 @@
+{
+  "_note": "Synthetic fixtures only. IDs ZONE-DEMO-01, PIPE-DEMO-01, SEG-DEMO-01, HYD-DEMO-01, PUMP-DEMO-01, FAC-DEMO-03, FIX-WATER-01 and FIX-HYDRANT-01 match the shared V3.0 reference examples so partner teams can use the same IDs. No personal data.",
+  "source_refs": {
+    "water_sensors": "FIX-WATER-01",
+    "hydrants": "FIX-HYDRANT-01",
+    "consumption": "FIX-WATER-02",
+    "tanks": "FIX-WATER-03"
+  },
+  "depot": {"depot_id": "DEPOT-WATER-01", "location": {"lat": 31.54, "lon": 35.09}},
+  "zones": [
+    {"zone_id": "ZONE-DEMO-01", "name": "Old City", "center": {"lat": 31.530, "lon": 35.100}, "irrigation_m3": 20,
+     "polygon": [[31.536, 35.092], [31.536, 35.108], [31.524, 35.108], [31.524, 35.092]]},
+    {"zone_id": "ZONE-DEMO-02", "name": "North Hills", "center": {"lat": 31.545, "lon": 35.096}, "irrigation_m3": 35,
+     "polygon": [[31.552, 35.086], [31.552, 35.106], [31.536, 35.106], [31.536, 35.086]]},
+    {"zone_id": "ZONE-DEMO-03", "name": "East Farms", "center": {"lat": 31.530, "lon": 35.118}, "irrigation_m3": 50,
+     "polygon": [[31.540, 35.108], [31.540, 35.128], [31.520, 35.128], [31.520, 35.108]]},
+    {"zone_id": "ZONE-DEMO-04", "name": "South District", "center": {"lat": 31.517, "lon": 35.099}, "irrigation_m3": 25,
+     "polygon": [[31.524, 35.088], [31.524, 35.108], [31.510, 35.108], [31.510, 35.088]]}
+  ],
+  "road_segments": [
+    {"segment_id": "SEG-DEMO-01", "geometry": {"type": "LineString", "coordinates": [[35.096, 31.5293], [35.104, 31.5293]]}},
+    {"segment_id": "SEG-DEMO-02", "geometry": {"type": "LineString", "coordinates": [[35.0992, 31.512], [35.0992, 31.524]]}},
+    {"segment_id": "SEG-DEMO-03", "geometry": {"type": "LineString", "coordinates": [[35.090, 31.540], [35.100, 31.536]]}}
+  ],
+  "pipes": [
+    {"asset_id": "PIPE-DEMO-01", "zone_id": "ZONE-DEMO-01", "segment_id": "SEG-DEMO-01", "baseline_kpa": 420, "baseline_lps": 12, "diameter_mm": 300,
+     "geometry": {"type": "LineString", "coordinates": [[35.094, 31.5302], [35.106, 31.5302]]}},
+    {"asset_id": "PIPE-DEMO-02", "zone_id": "ZONE-DEMO-02", "segment_id": "SEG-DEMO-03", "baseline_kpa": 400, "baseline_lps": 10, "diameter_mm": 250,
+     "geometry": {"type": "LineString", "coordinates": [[35.090, 31.548], [35.100, 31.538]]}},
+    {"asset_id": "PIPE-DEMO-03", "zone_id": "ZONE-DEMO-03", "segment_id": null, "baseline_kpa": 380, "baseline_lps": 14, "diameter_mm": 200,
+     "geometry": {"type": "LineString", "coordinates": [[35.108, 31.530], [35.126, 31.530]]}},
+    {"asset_id": "PIPE-DEMO-04", "zone_id": "ZONE-DEMO-04", "segment_id": "SEG-DEMO-02", "baseline_kpa": 410, "baseline_lps": 11, "diameter_mm": 250,
+     "geometry": {"type": "LineString", "coordinates": [[35.1002, 31.512], [35.1002, 31.524]]}},
+    {"asset_id": "PIPE-DEMO-05", "zone_id": "ZONE-DEMO-01", "segment_id": null, "baseline_kpa": 430, "baseline_lps": 9, "diameter_mm": 150,
+     "geometry": {"type": "LineString", "coordinates": [[35.100, 31.536], [35.100, 31.5245]]}}
+  ],
+  "tanks": [
+    {"tank_id": "TANK-DEMO-01", "zone_id": "ZONE-DEMO-01", "location": {"lat": 31.534, "lon": 35.095}, "capacity_m3": 800, "level_m3": 560},
+    {"tank_id": "TANK-DEMO-02", "zone_id": "ZONE-DEMO-02", "location": {"lat": 31.549, "lon": 35.091}, "capacity_m3": 1200, "level_m3": 1010},
+    {"tank_id": "TANK-DEMO-03", "zone_id": "ZONE-DEMO-03", "location": {"lat": 31.536, "lon": 35.122}, "capacity_m3": 600, "level_m3": 330},
+    {"tank_id": "TANK-DEMO-04", "zone_id": "ZONE-DEMO-04", "location": {"lat": 31.513, "lon": 35.093}, "capacity_m3": 700, "level_m3": 480}
+  ],
+  "hydrants": [
+    {"hydrant_id": "HYD-DEMO-01", "zone_id": "ZONE-DEMO-01", "location": {"lat": 31.530, "lon": 35.100}, "pressure_kpa": 350},
+    {"hydrant_id": "HYD-DEMO-02", "zone_id": "ZONE-DEMO-01", "location": {"lat": 31.5312, "lon": 35.1012}, "pressure_kpa": 340},
+    {"hydrant_id": "HYD-DEMO-03", "zone_id": "ZONE-DEMO-02", "location": {"lat": 31.546, "lon": 35.094}, "pressure_kpa": 360},
+    {"hydrant_id": "HYD-DEMO-04", "zone_id": "ZONE-DEMO-03", "location": {"lat": 31.528, "lon": 35.119}, "pressure_kpa": 330},
+    {"hydrant_id": "HYD-DEMO-05", "zone_id": "ZONE-DEMO-04", "location": {"lat": 31.516, "lon": 35.097}, "pressure_kpa": 345}
+  ],
+  "pumps": [
+    {"asset_id": "PUMP-DEMO-01", "facility_id": "FAC-DEMO-03", "zone_id": "ZONE-DEMO-02", "location": {"lat": 31.548, "lon": 35.092}, "rated_kw": 12}
+  ],
+  "quality_baseline": {"chlorine_mg_l": 0.8, "turbidity_ntu": 0.4, "ph": 7.4},
+  "quality_sensors": [
+    {"asset_id": "PIPE-DEMO-01", "zone_id": "ZONE-DEMO-01"},
+    {"asset_id": "PIPE-DEMO-02", "zone_id": "ZONE-DEMO-02"},
+    {"asset_id": "PIPE-DEMO-03", "zone_id": "ZONE-DEMO-03"},
+    {"asset_id": "PIPE-DEMO-04", "zone_id": "ZONE-DEMO-04"}
+  ],
+  "consumption_m3_per_hour": {"ZONE-DEMO-01": 142.5, "ZONE-DEMO-02": 188.0, "ZONE-DEMO-03": 96.4, "ZONE-DEMO-04": 121.7},
+  "energy_fixture": {
+    "_note": "Mock of Energy E1/E5 independent supply fixture (owned by Energy team). Values from the V3.0 reference example.",
+    "facility_id": "FAC-DEMO-03", "asset_id": "PUMP-DEMO-01", "available_kw": 15,
+    "supply_state": "available", "backup_state": "unavailable", "source_ref": "FIX-POWER-03"
+  }
+}

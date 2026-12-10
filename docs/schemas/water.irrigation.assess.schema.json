@@ -1,0 +1,190 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "water/water.irrigation.assess.schema.json",
+  "title": "water.irrigation.assess",
+  "description": "TASK A4 -> W3 (R22). Source: V3.0 payload catalog (Shared Technical Reference \u00a76).",
+  "$defs": {
+    "Point": {
+      "type": "object",
+      "required": [
+        "lat",
+        "lon"
+      ],
+      "properties": {
+        "lat": {
+          "type": "number",
+          "minimum": -90,
+          "maximum": 90
+        },
+        "lon": {
+          "type": "number",
+          "minimum": -180,
+          "maximum": 180
+        }
+      }
+    },
+    "LineString": {
+      "type": "object",
+      "required": [
+        "type",
+        "coordinates"
+      ],
+      "properties": {
+        "type": {
+          "const": "LineString"
+        },
+        "coordinates": {
+          "type": "array",
+          "minItems": 2,
+          "items": {
+            "type": "array",
+            "minItems": 2,
+            "maxItems": 2,
+            "items": {
+              "type": "number"
+            }
+          }
+        }
+      }
+    },
+    "Stop": {
+      "type": "object",
+      "required": [
+        "stop_id",
+        "lat",
+        "lon"
+      ],
+      "properties": {
+        "stop_id": {
+          "type": "string"
+        },
+        "lat": {
+          "type": "number"
+        },
+        "lon": {
+          "type": "number"
+        }
+      }
+    },
+    "Hydrant": {
+      "type": "object",
+      "required": [
+        "hydrant_id",
+        "location",
+        "pressure_kpa",
+        "observed_at",
+        "valid_until"
+      ],
+      "properties": {
+        "hydrant_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "location": {
+          "$ref": "#/$defs/Point"
+        },
+        "pressure_kpa": {
+          "type": "number"
+        },
+        "observed_at": {
+          "type": "string",
+          "format": "date-time",
+          "description": "ISO-8601 with UTC offset"
+        },
+        "valid_until": {
+          "type": "string",
+          "format": "date-time",
+          "description": "ISO-8601 with UTC offset"
+        }
+      },
+      "description": "Shape taken from the V3.0 reference example for water.hydrant.assess"
+    }
+  },
+  "oneOf": [
+    {
+      "title": "task_request.payload",
+      "type": "object",
+      "required": [
+        "zone_id",
+        "required_m3",
+        "window_start",
+        "window_end",
+        "task_type"
+      ],
+      "properties": {
+        "task_type": {
+          "const": "water.irrigation.assess"
+        },
+        "zone_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "required_m3": {
+          "type": "number"
+        },
+        "window_start": {
+          "type": "string",
+          "format": "date-time",
+          "description": "ISO-8601 with UTC offset"
+        },
+        "window_end": {
+          "type": "string",
+          "format": "date-time",
+          "description": "ISO-8601 with UTC offset"
+        }
+      }
+    },
+    {
+      "title": "task_status(completed).payload",
+      "type": "object",
+      "required": [
+        "zone_id",
+        "available_m3",
+        "quality_state",
+        "window_start",
+        "window_end",
+        "valid_until",
+        "source_ref",
+        "task_type"
+      ],
+      "properties": {
+        "task_type": {
+          "const": "water.irrigation.assess"
+        },
+        "zone_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "available_m3": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "quality_state": {
+          "type": "string",
+          "minLength": 1
+        },
+        "window_start": {
+          "type": "string",
+          "format": "date-time",
+          "description": "ISO-8601 with UTC offset"
+        },
+        "window_end": {
+          "type": "string",
+          "format": "date-time",
+          "description": "ISO-8601 with UTC offset"
+        },
+        "valid_until": {
+          "type": "string",
+          "format": "date-time",
+          "description": "ISO-8601 with UTC offset"
+        },
+        "source_ref": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    }
+  ]
+}

@@ -1,0 +1,224 @@
+{
+  "scenario_id": "SCN-drain-report",
+  "variant": "negative",
+  "note": "Partner side = LOCAL MOCK.",
+  "messages": [
+    {
+      "direction": "in",
+      "channel": "external",
+      "origin": "local-mock",
+      "accepted": 1,
+      "errors": [],
+      "envelope": {
+        "schema_version": "3.0",
+        "message_id": "a588ee7b-4797-4e99-9b07-9b8770cfc545",
+        "message_type": "task_request",
+        "source_module": "waste",
+        "source_agent_id": "waste.citizen-reports",
+        "target_module": "water",
+        "correlation_id": "65ae28dd-0c27-4150-b74d-2883a00c18cd",
+        "timestamp": "2026-12-10T19:44:12+02:00",
+        "simulated": true,
+        "scenario_id": "SCN-drain-report",
+        "payload": {
+          "task_type": "water.report.review",
+          "report_id": "REPORT-DEMO-02",
+          "source_ref": "FIX-MAP-01",
+          "category": "drainage",
+          "observed_at": "2026-12-10T19:44:12+02:00",
+          "zone_id": "ZONE-DEMO-01"
+        },
+        "relationship_id": "R21",
+        "task_id": "a5cb7762-8014-48ab-a708-cdb3648e90d9"
+      }
+    },
+    {
+      "direction": "out",
+      "channel": "external",
+      "origin": "water",
+      "accepted": 1,
+      "errors": [],
+      "envelope": {
+        "schema_version": "3.0",
+        "message_id": "9d5c1ec5-636b-4ded-b599-8ae8400d1e9d",
+        "message_type": "task_ack",
+        "source_module": "water",
+        "source_agent_id": "water.citizen-support",
+        "target_module": "waste",
+        "correlation_id": "65ae28dd-0c27-4150-b74d-2883a00c18cd",
+        "timestamp": "2026-12-10T19:44:12+02:00",
+        "simulated": true,
+        "scenario_id": "SCN-drain-report",
+        "payload": {
+          "task_type": "water.report.review",
+          "reason_code": "INVALID_INPUT"
+        },
+        "relationship_id": "R21",
+        "task_id": "a5cb7762-8014-48ab-a708-cdb3648e90d9",
+        "status": "rejected"
+      }
+    },
+    {
+      "direction": "in",
+      "channel": "external",
+      "origin": "local-mock",
+      "accepted": 1,
+      "errors": [],
+      "envelope": {
+        "schema_version": "3.0",
+        "message_id": "026c4143-6f78-4c85-b35b-7c5391a0f52e",
+        "message_type": "task_request",
+        "source_module": "waste",
+        "source_agent_id": "waste.citizen-reports",
+        "target_module": "water",
+        "correlation_id": "65ae28dd-0c27-4150-b74d-2883a00c18cd",
+        "timestamp": "2026-12-10T19:44:12+02:00",
+        "simulated": true,
+        "scenario_id": "SCN-drain-report",
+        "payload": {
+          "task_type": "water.report.review",
+          "report_id": "REPORT-DEMO-03",
+          "source_ref": "FIX-WATER-01",
+          "category": "drainage",
+          "observed_at": "2026-12-10T19:44:12+02:00",
+          "zone_id": "ZONE-DEMO-01"
+        },
+        "relationship_id": "R21",
+        "task_id": "418b6794-4ae1-47bf-9400-9f55fe4250b2"
+      }
+    },
+    {
+      "direction": "out",
+      "channel": "external",
+      "origin": "water",
+      "accepted": 1,
+      "errors": [],
+      "envelope": {
+        "schema_version": "3.0",
+        "message_id": "8b482d9c-5dec-4f75-87a0-e14df0724cc3",
+        "message_type": "task_ack",
+        "source_module": "water",
+        "source_agent_id": "water.citizen-support",
+        "target_module": "waste",
+        "correlation_id": "65ae28dd-0c27-4150-b74d-2883a00c18cd",
+        "timestamp": "2026-12-10T19:44:12+02:00",
+        "simulated": true,
+        "scenario_id": "SCN-drain-report",
+        "payload": {
+          "task_type": "water.report.review"
+        },
+        "relationship_id": "R21",
+        "task_id": "418b6794-4ae1-47bf-9400-9f55fe4250b2",
+        "status": "accepted"
+      }
+    },
+    {
+      "direction": "out",
+      "channel": "external",
+      "origin": "water",
+      "accepted": 1,
+      "errors": [],
+      "envelope": {
+        "schema_version": "3.0",
+        "message_id": "1c5faeee-c274-4076-90f5-3e96f230dd6d",
+        "message_type": "task_status",
+        "source_module": "water",
+        "source_agent_id": "water.citizen-support",
+        "target_module": "waste",
+        "correlation_id": "65ae28dd-0c27-4150-b74d-2883a00c18cd",
+        "timestamp": "2026-12-10T19:44:12+02:00",
+        "simulated": true,
+        "scenario_id": "SCN-drain-report",
+        "payload": {
+          "task_type": "water.report.review",
+          "report_id": "REPORT-DEMO-03",
+          "report_state": "verified",
+          "reason_code": "OK"
+        },
+        "relationship_id": "R21",
+        "task_id": "418b6794-4ae1-47bf-9400-9f55fe4250b2",
+        "status": "completed"
+      }
+    },
+    {
+      "direction": "out",
+      "channel": "internal",
+      "origin": "water",
+      "accepted": 1,
+      "errors": [],
+      "envelope": {
+        "schema_version": "3.0",
+        "message_id": "704df22c-da1b-468d-bda6-1939a1a8b646",
+        "message_type": "agent_activity",
+        "source_module": "water",
+        "source_agent_id": "water.citizen-support",
+        "target_module": "platform",
+        "correlation_id": "65ae28dd-0c27-4150-b74d-2883a00c18cd",
+        "timestamp": "2026-12-10T19:44:12+02:00",
+        "simulated": true,
+        "scenario_id": "SCN-drain-report",
+        "payload": {
+          "action": "local_handoff",
+          "summary": "Match waste report with sensor readings",
+          "counterpart_agent_id": "water.pressure-flow"
+        },
+        "status": "sending"
+      }
+    },
+    {
+      "direction": "out",
+      "channel": "internal",
+      "origin": "water",
+      "accepted": 1,
+      "errors": [],
+      "envelope": {
+        "schema_version": "3.0",
+        "message_id": "3bf2c24e-1fbd-4eda-8002-c665cf6b7985",
+        "message_type": "agent_activity",
+        "source_module": "water",
+        "source_agent_id": "water.pressure-flow",
+        "target_module": "platform",
+        "correlation_id": "65ae28dd-0c27-4150-b74d-2883a00c18cd",
+        "timestamp": "2026-12-10T19:44:12+02:00",
+        "simulated": true,
+        "scenario_id": "SCN-drain-report",
+        "payload": {
+          "action": "local_decision",
+          "summary": "Report REPORT-DEMO-03: unverified"
+        },
+        "status": "completed"
+      }
+    },
+    {
+      "direction": "in",
+      "channel": "external",
+      "origin": "local-mock",
+      "accepted": 0,
+      "errors": [
+        "DUPLICATE: message_id already processed (idempotent: ignored)"
+      ],
+      "envelope": {
+        "schema_version": "3.0",
+        "message_id": "026c4143-6f78-4c85-b35b-7c5391a0f52e",
+        "message_type": "task_request",
+        "source_module": "waste",
+        "source_agent_id": "waste.citizen-reports",
+        "target_module": "water",
+        "correlation_id": "65ae28dd-0c27-4150-b74d-2883a00c18cd",
+        "timestamp": "2026-12-10T19:44:12+02:00",
+        "simulated": true,
+        "scenario_id": "SCN-drain-report",
+        "payload": {
+          "task_type": "water.report.review",
+          "report_id": "REPORT-DEMO-03",
+          "source_ref": "FIX-WATER-01",
+          "category": "drainage",
+          "observed_at": "2026-12-10T19:44:12+02:00",
+          "zone_id": "ZONE-DEMO-01"
+        },
+        "relationship_id": "R21",
+        "task_id": "418b6794-4ae1-47bf-9400-9f55fe4250b2"
+      }
+    }
+  ]
+}

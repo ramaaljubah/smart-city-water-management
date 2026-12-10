@@ -1,0 +1,458 @@
+[
+  {
+    "scenario_id": "SCN-water-road-01",
+    "variant": "positive",
+    "passed": true,
+    "checks": [
+      {
+        "name": "W1 verified leak after 2 consecutive abnormal readings",
+        "passed": true,
+        "detail": "{'asset_id': 'PIPE-DEMO-01', 'status': 'leak_verified', 'incident_id': 'INC-20261210-W001', 'correlation_id': '758d5638-f6d0-4906-a97d-93e9a1234f4b'}"
+      },
+      {
+        "name": "water.leak.detected published to platform",
+        "passed": true,
+        "detail": ""
+      },
+      {
+        "name": "water.incident.verified sent to C1 (R20)",
+        "passed": true,
+        "detail": ""
+      },
+      {
+        "name": "Closure approved by T2 (task completed)",
+        "passed": true,
+        "detail": ""
+      },
+      {
+        "name": "road.closed consumed; road version increased to 2",
+        "passed": true,
+        "detail": "closed v2"
+      },
+      {
+        "name": "T5 route completed avoiding SEG-DEMO-01",
+        "passed": true,
+        "detail": ""
+      },
+      {
+        "name": "A4 availability updated 20 -> 8 m3",
+        "passed": true,
+        "detail": "[20.0, 8.0]"
+      },
+      {
+        "name": "E5 capacity assessed (12 kW vs 15 kW available)",
+        "passed": true,
+        "detail": ""
+      },
+      {
+        "name": "W3 planned simulated redistribution (no pump control)",
+        "passed": true,
+        "detail": ""
+      },
+      {
+        "name": "Crew route assigned",
+        "passed": true,
+        "detail": "crew_en_route"
+      },
+      {
+        "name": "Reopen requested and approved by T2",
+        "passed": true,
+        "detail": ""
+      },
+      {
+        "name": "road.reopened consumed; version 3; segment open",
+        "passed": true,
+        "detail": ""
+      },
+      {
+        "name": "Maintenance request completed",
+        "passed": true,
+        "detail": ""
+      },
+      {
+        "name": "W5 received maintenance/distribution status",
+        "passed": true,
+        "detail": ""
+      }
+    ],
+    "finished_at": "2026-12-10T19:44:12+02:00",
+    "evidence": "local-mock (not a joint partner test)"
+  },
+  {
+    "scenario_id": "SCN-water-road-01",
+    "variant": "negative",
+    "passed": true,
+    "checks": [
+      {
+        "name": "W1 verified leak after 2 consecutive abnormal readings",
+        "passed": true,
+        "detail": "{'asset_id': 'PIPE-DEMO-01', 'status': 'leak_verified', 'incident_id': 'INC-20261210-W001', 'correlation_id': '14e7be1b-96f5-4013-a7fd-4f55a4dbb9da'}"
+      },
+      {
+        "name": "water.leak.detected published to platform",
+        "passed": true,
+        "detail": ""
+      },
+      {
+        "name": "water.incident.verified sent to C1 (R20)",
+        "passed": true,
+        "detail": ""
+      },
+      {
+        "name": "T2 rejected closure with APPROVAL_REQUIRED",
+        "passed": true,
+        "detail": "rejected"
+      },
+      {
+        "name": "No route requested after rejected closure",
+        "passed": true,
+        "detail": ""
+      },
+      {
+        "name": "Maintenance request marked closure_rejected",
+        "passed": true,
+        "detail": "closure_rejected"
+      },
+      {
+        "name": "W3 HOLD with expired E1 power data",
+        "passed": true,
+        "detail": "E1 supply status is expired"
+      }
+    ],
+    "finished_at": "2026-12-10T19:55:12+02:00",
+    "evidence": "local-mock (not a joint partner test)"
+  },
+  {
+    "scenario_id": "SCN-irrigation",
+    "variant": "positive",
+    "passed": true,
+    "checks": [
+      {
+        "name": "Availability published 20 then 8 m3 (time-bounded)",
+        "passed": true,
+        "detail": "[20.0, 8.0]"
+      },
+      {
+        "name": "A4 mock consumed availability events",
+        "passed": true,
+        "detail": ""
+      },
+      {
+        "name": "ACK then result returned to A4",
+        "passed": true,
+        "detail": ""
+      },
+      {
+        "name": "12 m3 request -> available_m3 = 8 (limit to 8 or hold)",
+        "passed": true,
+        "detail": "{'task_type': 'water.irrigation.assess', 'zone_id': 'ZONE-DEMO-01', 'available_m3': 8.0, 'quality_state': 'safe', 'window_start': '2026-12-10T19:44:12+02:00', 'window_end': '2026-12-10T20:36:12+02:00', 'valid_until': '2026-12-10T19:54:12+02:00', 'source_ref': 'FIX-WATER-01'}"
+      },
+      {
+        "name": "No reservation: zone availability unchanged",
+        "passed": true,
+        "detail": ""
+      }
+    ],
+    "finished_at": "2026-12-10T19:44:12+02:00",
+    "evidence": "local-mock (not a joint partner test)"
+  },
+  {
+    "scenario_id": "SCN-irrigation",
+    "variant": "negative",
+    "passed": true,
+    "checks": [
+      {
+        "name": "Availability published 20 then 8 m3 (time-bounded)",
+        "passed": true,
+        "detail": "[20.0, 8.0]"
+      },
+      {
+        "name": "A4 mock consumed availability events",
+        "passed": true,
+        "detail": ""
+      },
+      {
+        "name": "Unsafe quality -> available_m3 null, quality_state unsafe (HOLD)",
+        "passed": true,
+        "detail": "{'task_type': 'water.irrigation.assess', 'zone_id': 'ZONE-DEMO-01', 'available_m3': None, 'quality_state': 'unsafe', 'window_start': '2026-12-10T19:44:12+02:00', 'window_end': '2026-12-10T20:36:12+02:00', 'valid_until': '2026-12-10T19:54:12+02:00', 'source_ref': 'FIX-WATER-01'}"
+      },
+      {
+        "name": "Expired availability -> rejected STALE_DATA",
+        "passed": true,
+        "detail": "rejected STALE_DATA"
+      }
+    ],
+    "finished_at": "2026-12-10T19:59:12+02:00",
+    "evidence": "local-mock (not a joint partner test)"
+  },
+  {
+    "scenario_id": "SCN-building-fire",
+    "variant": "positive",
+    "passed": true,
+    "checks": [
+      {
+        "name": "ACK accepted then result completed",
+        "passed": true,
+        "detail": ""
+      },
+      {
+        "name": "Returns dedicated fixture hydrants within 200 m",
+        "passed": true,
+        "detail": "['HYD-DEMO-01', 'HYD-DEMO-02']"
+      },
+      {
+        "name": "Hydrant pressure comes from hydrant sensors, not pipe pressure",
+        "passed": true,
+        "detail": ""
+      },
+      {
+        "name": "Each hydrant has id, point and fresh pressure",
+        "passed": true,
+        "detail": ""
+      }
+    ],
+    "finished_at": "2026-12-10T19:44:12+02:00",
+    "evidence": "local-mock (not a joint partner test)"
+  },
+  {
+    "scenario_id": "SCN-building-fire",
+    "variant": "negative",
+    "passed": true,
+    "checks": [
+      {
+        "name": "Stale hydrant records -> STALE_DATA (pipe pressure NOT substituted)",
+        "passed": true,
+        "detail": "rejected STALE_DATA"
+      },
+      {
+        "name": "No hydrant within radius -> completed with empty list",
+        "passed": true,
+        "detail": ""
+      },
+      {
+        "name": "Invalid radius -> rejected INVALID_INPUT",
+        "passed": true,
+        "detail": ""
+      }
+    ],
+    "finished_at": "2026-12-10T19:59:12+02:00",
+    "evidence": "local-mock (not a joint partner test)"
+  },
+  {
+    "scenario_id": "SCN-water-quality",
+    "variant": "positive",
+    "passed": true,
+    "checks": [
+      {
+        "name": "W2 classified turbidity 8 NTU as major alert",
+        "passed": true,
+        "detail": "{'asset_id': 'PIPE-DEMO-01', 'status': 'alert', 'severity': 'major', 'incident_id': 'INC-20261210-W001', 'correlation_id': 'addaefd0-cf2c-4961-9a50-81790df54889'}"
+      },
+      {
+        "name": "water.quality.alert sent to C1 (R20)",
+        "passed": true,
+        "detail": ""
+      },
+      {
+        "name": "water.incident.verified (water_quality) sent to C1",
+        "passed": true,
+        "detail": ""
+      },
+      {
+        "name": "No direct Water->Healthcare message (R09 indirect only)",
+        "passed": true,
+        "detail": ""
+      },
+      {
+        "name": "W3 withheld irrigation (available_m3 null, unsafe)",
+        "passed": true,
+        "detail": ""
+      },
+      {
+        "name": "W5 published advisory for the zone",
+        "passed": true,
+        "detail": ""
+      }
+    ],
+    "finished_at": "2026-12-10T19:44:12+02:00",
+    "evidence": "local-mock (not a joint partner test)"
+  },
+  {
+    "scenario_id": "SCN-water-quality",
+    "variant": "negative",
+    "passed": true,
+    "checks": [
+      {
+        "name": "Physically invalid reading (pH 15) rejected",
+        "passed": true,
+        "detail": ""
+      },
+      {
+        "name": "Stale reading not verified - no alert sent",
+        "passed": true,
+        "detail": "{'asset_id': 'PIPE-DEMO-01', 'status': 'stale_reading'}"
+      },
+      {
+        "name": "Zone quality not changed by unverified data",
+        "passed": true,
+        "detail": ""
+      }
+    ],
+    "finished_at": "2026-12-10T19:44:12+02:00",
+    "evidence": "local-mock (not a joint partner test)"
+  },
+  {
+    "scenario_id": "SCN-drain-report",
+    "variant": "positive",
+    "passed": true,
+    "checks": [
+      {
+        "name": "ACK then result to B2",
+        "passed": true,
+        "detail": ""
+      },
+      {
+        "name": "Report verified with reason OK",
+        "passed": true,
+        "detail": "{'task_type': 'water.report.review', 'report_id': 'REPORT-DEMO-01', 'report_state': 'verified', 'reason_code': 'OK'}"
+      },
+      {
+        "name": "W5 -> W1 sensor match hand-off recorded",
+        "passed": true,
+        "detail": ""
+      },
+      {
+        "name": "No contamination inferred (quality state unchanged, no alert)",
+        "passed": true,
+        "detail": ""
+      }
+    ],
+    "finished_at": "2026-12-10T19:44:12+02:00",
+    "evidence": "local-mock (not a joint partner test)"
+  },
+  {
+    "scenario_id": "SCN-drain-report",
+    "variant": "negative",
+    "passed": true,
+    "checks": [
+      {
+        "name": "Unrecognised source_ref -> rejected INVALID_INPUT",
+        "passed": true,
+        "detail": ""
+      },
+      {
+        "name": "Duplicate message rejected (idempotent)",
+        "passed": true,
+        "detail": ""
+      },
+      {
+        "name": "No contamination inferred",
+        "passed": true,
+        "detail": ""
+      }
+    ],
+    "finished_at": "2026-12-10T19:44:12+02:00",
+    "evidence": "local-mock (not a joint partner test)"
+  },
+  {
+    "scenario_id": "SCN-pump-capacity",
+    "variant": "positive",
+    "passed": true,
+    "checks": [
+      {
+        "name": "E1 energy.supply.status consumed by W3",
+        "passed": true,
+        "detail": ""
+      },
+      {
+        "name": "ACK then completed result from E5",
+        "passed": true,
+        "detail": ""
+      },
+      {
+        "name": "12 kW vs 15 kW -> available",
+        "passed": true,
+        "detail": ""
+      },
+      {
+        "name": "W3 plans simulated redistribution only",
+        "passed": true,
+        "detail": ""
+      }
+    ],
+    "finished_at": "2026-12-10T19:44:12+02:00",
+    "evidence": "local-mock (not a joint partner test)"
+  },
+  {
+    "scenario_id": "SCN-pump-capacity",
+    "variant": "negative",
+    "passed": true,
+    "checks": [
+      {
+        "name": "E1 energy.supply.status consumed by W3",
+        "passed": true,
+        "detail": ""
+      },
+      {
+        "name": "20 kW vs 15 kW -> insufficient",
+        "passed": true,
+        "detail": ""
+      },
+      {
+        "name": "W3 HOLD on insufficient capacity",
+        "passed": true,
+        "detail": ""
+      },
+      {
+        "name": "Expired E1 source -> HOLD",
+        "passed": true,
+        "detail": "E1 supply status is expired"
+      },
+      {
+        "name": "Unknown capacity -> HOLD",
+        "passed": true,
+        "detail": ""
+      }
+    ],
+    "finished_at": "2026-12-10T19:55:12+02:00",
+    "evidence": "local-mock (not a joint partner test)"
+  },
+  {
+    "scenario_id": "SCN-city-learning",
+    "variant": "positive",
+    "passed": true,
+    "checks": [
+      {
+        "name": "Zone-level aggregate published to ED1 (R19)",
+        "passed": true,
+        "detail": ""
+      },
+      {
+        "name": "Provenance labelled (source_ref + data_kind)",
+        "passed": true,
+        "detail": ""
+      },
+      {
+        "name": "ED1 mock consumed the dataset",
+        "passed": true,
+        "detail": ""
+      }
+    ],
+    "finished_at": "2026-12-10T19:44:12+02:00",
+    "evidence": "local-mock (not a joint partner test)"
+  },
+  {
+    "scenario_id": "SCN-city-learning",
+    "variant": "negative",
+    "passed": true,
+    "checks": [
+      {
+        "name": "Missing provenance -> not published",
+        "passed": true,
+        "detail": ""
+      }
+    ],
+    "finished_at": "2026-12-10T19:44:12+02:00",
+    "evidence": "local-mock (not a joint partner test)"
+  }
+]

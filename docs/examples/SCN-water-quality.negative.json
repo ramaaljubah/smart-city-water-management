@@ -1,0 +1,6 @@
+{
+  "scenario_id": "SCN-water-quality",
+  "variant": "negative",
+  "note": "Partner side = LOCAL MOCK.",
+  "messages": []
+}

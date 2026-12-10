@@ -1,0 +1,170 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "water/water.report.review.schema.json",
+  "title": "water.report.review",
+  "description": "TASK B2 -> W5 (R21). Source: V3.0 payload catalog (Shared Technical Reference \u00a76).",
+  "$defs": {
+    "Point": {
+      "type": "object",
+      "required": [
+        "lat",
+        "lon"
+      ],
+      "properties": {
+        "lat": {
+          "type": "number",
+          "minimum": -90,
+          "maximum": 90
+        },
+        "lon": {
+          "type": "number",
+          "minimum": -180,
+          "maximum": 180
+        }
+      }
+    },
+    "LineString": {
+      "type": "object",
+      "required": [
+        "type",
+        "coordinates"
+      ],
+      "properties": {
+        "type": {
+          "const": "LineString"
+        },
+        "coordinates": {
+          "type": "array",
+          "minItems": 2,
+          "items": {
+            "type": "array",
+            "minItems": 2,
+            "maxItems": 2,
+            "items": {
+              "type": "number"
+            }
+          }
+        }
+      }
+    },
+    "Stop": {
+      "type": "object",
+      "required": [
+        "stop_id",
+        "lat",
+        "lon"
+      ],
+      "properties": {
+        "stop_id": {
+          "type": "string"
+        },
+        "lat": {
+          "type": "number"
+        },
+        "lon": {
+          "type": "number"
+        }
+      }
+    },
+    "Hydrant": {
+      "type": "object",
+      "required": [
+        "hydrant_id",
+        "location",
+        "pressure_kpa",
+        "observed_at",
+        "valid_until"
+      ],
+      "properties": {
+        "hydrant_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "location": {
+          "$ref": "#/$defs/Point"
+        },
+        "pressure_kpa": {
+          "type": "number"
+        },
+        "observed_at": {
+          "type": "string",
+          "format": "date-time",
+          "description": "ISO-8601 with UTC offset"
+        },
+        "valid_until": {
+          "type": "string",
+          "format": "date-time",
+          "description": "ISO-8601 with UTC offset"
+        }
+      },
+      "description": "Shape taken from the V3.0 reference example for water.hydrant.assess"
+    }
+  },
+  "oneOf": [
+    {
+      "title": "task_request.payload",
+      "type": "object",
+      "required": [
+        "report_id",
+        "source_ref",
+        "category",
+        "observed_at",
+        "zone_id",
+        "task_type"
+      ],
+      "properties": {
+        "task_type": {
+          "const": "water.report.review"
+        },
+        "report_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "source_ref": {
+          "type": "string",
+          "minLength": 1
+        },
+        "category": {
+          "type": "string",
+          "minLength": 1
+        },
+        "observed_at": {
+          "type": "string",
+          "format": "date-time",
+          "description": "ISO-8601 with UTC offset"
+        },
+        "zone_id": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    {
+      "title": "task_status(completed).payload",
+      "type": "object",
+      "required": [
+        "report_id",
+        "report_state",
+        "reason_code",
+        "task_type"
+      ],
+      "properties": {
+        "task_type": {
+          "const": "water.report.review"
+        },
+        "report_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "report_state": {
+          "type": "string",
+          "minLength": 1
+        },
+        "reason_code": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    }
+  ]
+}

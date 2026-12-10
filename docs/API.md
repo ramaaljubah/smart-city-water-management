@@ -1,0 +1,78 @@
+# Water Management API
+
+Base URL: `http://localhost:8005`. Interactive OpenAPI docs: `/docs` (machine-readable: `/openapi.json`).
+
+## Platform / partner-facing
+
+| Method | Path | Purpose |
+|---|---|---|
+| GET | `/health` | Module health, five registered agent IDs, mode, transport status, enabled links |
+| POST | `/v1/events` | Webhook for V3.0 envelopes addressed to `water` (header `X-API-Key`). `202` = stored, not task success |
+
+`POST /v1/events` responses: `202 {accepted:true}` · `400 INVALID_INPUT` (envelope) · `401 UNAUTHORIZED` (key) ·
+`403 UNAUTHORIZED` (direction/sender/R ID/disabled link) · `409 DUPLICATE` / `CONFLICT` · `422 INVALID_INPUT` /
+`STALE_DATA` (payload). For a rejected `task_request` Water also sends a `task_ack` with `status: rejected`.
+
+Example (C3 → W1 hydrant assessment):
+
+```bash
+curl -X POST localhost:8005/v1/events -H 'X-API-Key: dev-water-key' -H 'Content-Type: application/json' -d '{
+  "schema_version":"3.0","message_id":"0b0c7b1e-2f0e-4d43-9c1e-0d8f7a1b2c3d","message_type":"task_request",
+  "source_module":"emergency","source_agent_id":"emergency.crisis-coordination","target_module":"water",
+  "correlation_id":"9f1c2d3e-4b5a-4c6d-8e7f-0a1b2c3d4e5f","timestamp":"2026-12-10T19:40:00+02:00","simulated":true,
+  "payload":{"task_type":"water.hydrant.assess","incident_point":{"lat":31.53,"lon":35.10},"radius_m":200},
+  "relationship_id":"R20","task_id":"5d6e7f80-91a2-4b3c-8d4e-5f6a7b8c9d0e"}'
+```
+
+## Dashboard / read models
+
+| Method | Path | Purpose |
+|---|---|---|
+| GET | `/api/state` | Full snapshot: zones, pipes + latest readings, quality, hydrants, tanks, segments, incidents, maintenance, agents |
+| GET | `/api/agents`, `/api/agents/{id}` | Agent state, counters, recent activity and decisions |
+| GET | `/api/activity` | Internal hand-offs and decisions |
+| GET | `/api/messages?since=&limit=&channel=` | Message log (`external`, `internal`, `platform`, `incident`) with full envelopes |
+| GET | `/api/tasks` | TASK lifecycle table (requester and provider) |
+| POST | `/api/tasks/sweep` | Mark overdue requester tasks as `timeout` |
+| GET | `/api/incidents` | Incidents |
+| GET | `/api/integrations` | Per-link status, task states, partner outcomes, evidence label, scenario runs |
+| GET | `/api/contracts` | Contract catalog and directions served by this module |
+
+## Synthetic sensors and agent actions
+
+| Method | Path | Body |
+|---|---|---|
+| POST | `/api/sensors/pressure-flow` | `{asset_id, pressure_kpa, flow_lps, observed_at?}` → W1 |
+| POST | `/api/sensors/quality` | `{asset_id, values:{chlorine_mg_l?, turbidity_ntu?, ph?}, observed_at?}` → W2 |
+| POST | `/api/sensors/hydrant` | `{hydrant_id, pressure_kpa}` (dedicated hydrant sensor) |
+| POST | `/api/w3/irrigation-availability` | `{zone_id, available_m3?}` → publish R22 availability |
+| POST | `/api/w3/consumption-summary` | `{zone_id}` → R19 |
+| POST | `/api/w3/pump-capacity` | `{required_kw}` → R14 E5 request |
+| GET | `/api/maintenance` | W4 maintenance requests |
+| POST | `/api/maintenance/{id}/complete` | Simulate repair completion → W4 reopen request |
+| POST | `/api/maintenance/{id}/request-closure?evidence=true` | Re-request closure review |
+| POST | `/api/maintenance/check-expiry` | Reopen requests for expired closures |
+
+## Citizen portal (W5)
+
+| Method | Path | Body |
+|---|---|---|
+| POST | `/api/citizen/reports` | `{category, zone_id, asset_id?, description?}` – personal data rejected (400) |
+| GET | `/api/citizen/reports`, `/api/citizen/reports/{id}` | Track reports |
+| GET | `/api/citizen/status` | Public service status, interruptions, notices |
+
+## Simulation and local mocks
+
+| Method | Path | Purpose |
+|---|---|---|
+| GET | `/api/scenarios` | The seven assigned scenarios and last results |
+| POST | `/api/scenarios/{id}/run?variant=positive|negative` | Reset data and run scenario; returns checks + messages |
+| POST | `/api/simulation/reset` | Reseed synthetic data |
+| GET | `/api/mock/status` | Mock partner policies and inbox (mock mode) |
+| POST | `/api/mock/policy` | e.g. `{"values":{"T2.closure":"reject","T5.route":"no_route","E5.available_kw":10,"E5.source_state":"expired"}}` |
+| POST | `/api/mock/e1/supply-status` | E1 → W3 supply event |
+| POST | `/api/mock/c3/hydrant-assess` | C3 → W1 task |
+| POST | `/api/mock/a4/irrigation-assess` | A4 → W3 task |
+| POST | `/api/mock/b2/report-review` | B2 → W5 task |
+
+Mock endpoints return `409` in hub mode.

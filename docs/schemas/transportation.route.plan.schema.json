@@ -1,0 +1,191 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "water/transportation.route.plan.schema.json",
+  "title": "transportation.route.plan",
+  "description": "TASK H4/W4/C4/B4/A5 -> T5 (R03). Source: V3.0 payload catalog (Shared Technical Reference \u00a76).",
+  "$defs": {
+    "Point": {
+      "type": "object",
+      "required": [
+        "lat",
+        "lon"
+      ],
+      "properties": {
+        "lat": {
+          "type": "number",
+          "minimum": -90,
+          "maximum": 90
+        },
+        "lon": {
+          "type": "number",
+          "minimum": -180,
+          "maximum": 180
+        }
+      }
+    },
+    "LineString": {
+      "type": "object",
+      "required": [
+        "type",
+        "coordinates"
+      ],
+      "properties": {
+        "type": {
+          "const": "LineString"
+        },
+        "coordinates": {
+          "type": "array",
+          "minItems": 2,
+          "items": {
+            "type": "array",
+            "minItems": 2,
+            "maxItems": 2,
+            "items": {
+              "type": "number"
+            }
+          }
+        }
+      }
+    },
+    "Stop": {
+      "type": "object",
+      "required": [
+        "stop_id",
+        "lat",
+        "lon"
+      ],
+      "properties": {
+        "stop_id": {
+          "type": "string"
+        },
+        "lat": {
+          "type": "number"
+        },
+        "lon": {
+          "type": "number"
+        }
+      }
+    },
+    "Hydrant": {
+      "type": "object",
+      "required": [
+        "hydrant_id",
+        "location",
+        "pressure_kpa",
+        "observed_at",
+        "valid_until"
+      ],
+      "properties": {
+        "hydrant_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "location": {
+          "$ref": "#/$defs/Point"
+        },
+        "pressure_kpa": {
+          "type": "number"
+        },
+        "observed_at": {
+          "type": "string",
+          "format": "date-time",
+          "description": "ISO-8601 with UTC offset"
+        },
+        "valid_until": {
+          "type": "string",
+          "format": "date-time",
+          "description": "ISO-8601 with UTC offset"
+        }
+      },
+      "description": "Shape taken from the V3.0 reference example for water.hydrant.assess"
+    }
+  },
+  "oneOf": [
+    {
+      "title": "task_request.payload",
+      "type": "object",
+      "required": [
+        "origin",
+        "destination",
+        "mode",
+        "purpose",
+        "task_type"
+      ],
+      "properties": {
+        "task_type": {
+          "const": "transportation.route.plan"
+        },
+        "origin": {
+          "$ref": "#/$defs/Point"
+        },
+        "destination": {
+          "$ref": "#/$defs/Point"
+        },
+        "mode": {
+          "type": "string",
+          "minLength": 1
+        },
+        "purpose": {
+          "type": "string",
+          "minLength": 1
+        },
+        "stops": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Stop"
+          }
+        },
+        "avoid_segment_ids": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "vehicle_capacity_kg": {
+          "type": "number"
+        }
+      }
+    },
+    {
+      "title": "task_status(completed).payload",
+      "type": "object",
+      "required": [
+        "route_id",
+        "geometry",
+        "eta_s",
+        "road_state_version",
+        "valid_until",
+        "task_type"
+      ],
+      "properties": {
+        "task_type": {
+          "const": "transportation.route.plan"
+        },
+        "route_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "geometry": {
+          "$ref": "#/$defs/LineString"
+        },
+        "eta_s": {
+          "type": "integer"
+        },
+        "road_state_version": {
+          "type": "integer"
+        },
+        "valid_until": {
+          "type": "string",
+          "format": "date-time",
+          "description": "ISO-8601 with UTC offset"
+        },
+        "ordered_stop_ids": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      }
+    }
+  ]
+}

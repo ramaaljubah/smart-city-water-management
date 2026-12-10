@@ -1,0 +1,200 @@
+{
+  "scenario_id": "SCN-building-fire",
+  "variant": "negative",
+  "note": "Partner side = LOCAL MOCK.",
+  "messages": [
+    {
+      "direction": "in",
+      "channel": "external",
+      "origin": "local-mock",
+      "accepted": 1,
+      "errors": [],
+      "envelope": {
+        "schema_version": "3.0",
+        "message_id": "0ad22aa9-d9a2-4d0f-9042-6a583e6d4b5d",
+        "message_type": "task_request",
+        "source_module": "emergency",
+        "source_agent_id": "emergency.crisis-coordination",
+        "target_module": "water",
+        "correlation_id": "7f3acb74-df02-4253-86f4-b34b9c704217",
+        "timestamp": "2026-12-10T19:59:12+02:00",
+        "simulated": true,
+        "scenario_id": "SCN-building-fire",
+        "payload": {
+          "task_type": "water.hydrant.assess",
+          "incident_point": {
+            "lat": 31.53,
+            "lon": 35.1
+          },
+          "radius_m": 200
+        },
+        "relationship_id": "R20",
+        "task_id": "6d0ff913-cadd-4fee-8732-50835e5048fe"
+      }
+    },
+    {
+      "direction": "out",
+      "channel": "external",
+      "origin": "water",
+      "accepted": 1,
+      "errors": [],
+      "envelope": {
+        "schema_version": "3.0",
+        "message_id": "5937d0cd-c600-43da-b29c-db4f0953a9bb",
+        "message_type": "task_ack",
+        "source_module": "water",
+        "source_agent_id": "water.pressure-flow",
+        "target_module": "emergency",
+        "correlation_id": "7f3acb74-df02-4253-86f4-b34b9c704217",
+        "timestamp": "2026-12-10T19:59:12+02:00",
+        "simulated": true,
+        "scenario_id": "SCN-building-fire",
+        "payload": {
+          "task_type": "water.hydrant.assess",
+          "reason_code": "STALE_DATA"
+        },
+        "relationship_id": "R20",
+        "task_id": "6d0ff913-cadd-4fee-8732-50835e5048fe",
+        "status": "rejected"
+      }
+    },
+    {
+      "direction": "in",
+      "channel": "external",
+      "origin": "local-mock",
+      "accepted": 1,
+      "errors": [],
+      "envelope": {
+        "schema_version": "3.0",
+        "message_id": "7e7f506e-ae60-4e3a-93cd-7a2d22e3da6e",
+        "message_type": "task_request",
+        "source_module": "emergency",
+        "source_agent_id": "emergency.crisis-coordination",
+        "target_module": "water",
+        "correlation_id": "7f3acb74-df02-4253-86f4-b34b9c704217",
+        "timestamp": "2026-12-10T19:59:12+02:00",
+        "simulated": true,
+        "scenario_id": "SCN-building-fire",
+        "payload": {
+          "task_type": "water.hydrant.assess",
+          "incident_point": {
+            "lat": 31.515,
+            "lon": 35.127
+          },
+          "radius_m": 150
+        },
+        "relationship_id": "R20",
+        "task_id": "b9c7bee5-dce5-4a4c-9cd1-2317f72c16e6"
+      }
+    },
+    {
+      "direction": "out",
+      "channel": "external",
+      "origin": "water",
+      "accepted": 1,
+      "errors": [],
+      "envelope": {
+        "schema_version": "3.0",
+        "message_id": "8ec01a6b-2e58-4e63-a475-1333c4f051c1",
+        "message_type": "task_ack",
+        "source_module": "water",
+        "source_agent_id": "water.pressure-flow",
+        "target_module": "emergency",
+        "correlation_id": "7f3acb74-df02-4253-86f4-b34b9c704217",
+        "timestamp": "2026-12-10T19:59:12+02:00",
+        "simulated": true,
+        "scenario_id": "SCN-building-fire",
+        "payload": {
+          "task_type": "water.hydrant.assess"
+        },
+        "relationship_id": "R20",
+        "task_id": "b9c7bee5-dce5-4a4c-9cd1-2317f72c16e6",
+        "status": "accepted"
+      }
+    },
+    {
+      "direction": "out",
+      "channel": "external",
+      "origin": "water",
+      "accepted": 1,
+      "errors": [],
+      "envelope": {
+        "schema_version": "3.0",
+        "message_id": "7927cd4e-c052-49eb-8553-e7776c5cf38d",
+        "message_type": "task_status",
+        "source_module": "water",
+        "source_agent_id": "water.pressure-flow",
+        "target_module": "emergency",
+        "correlation_id": "7f3acb74-df02-4253-86f4-b34b9c704217",
+        "timestamp": "2026-12-10T19:59:12+02:00",
+        "simulated": true,
+        "scenario_id": "SCN-building-fire",
+        "payload": {
+          "task_type": "water.hydrant.assess",
+          "hydrants": [],
+          "observed_at": "2026-12-10T19:59:12+02:00",
+          "valid_until": "2026-12-10T20:09:12+02:00",
+          "source_ref": "FIX-HYDRANT-01"
+        },
+        "relationship_id": "R20",
+        "task_id": "b9c7bee5-dce5-4a4c-9cd1-2317f72c16e6",
+        "status": "completed"
+      }
+    },
+    {
+      "direction": "in",
+      "channel": "external",
+      "origin": "local-mock",
+      "accepted": 1,
+      "errors": [],
+      "envelope": {
+        "schema_version": "3.0",
+        "message_id": "0aebc9a6-a6cd-419a-80ac-dc719980c3be",
+        "message_type": "task_request",
+        "source_module": "emergency",
+        "source_agent_id": "emergency.crisis-coordination",
+        "target_module": "water",
+        "correlation_id": "7f3acb74-df02-4253-86f4-b34b9c704217",
+        "timestamp": "2026-12-10T19:59:12+02:00",
+        "simulated": true,
+        "scenario_id": "SCN-building-fire",
+        "payload": {
+          "task_type": "water.hydrant.assess",
+          "incident_point": {
+            "lat": 31.53,
+            "lon": 35.1
+          },
+          "radius_m": -5
+        },
+        "relationship_id": "R20",
+        "task_id": "cd5dfff4-7431-44b6-9c9c-01959ee84e95"
+      }
+    },
+    {
+      "direction": "out",
+      "channel": "external",
+      "origin": "water",
+      "accepted": 1,
+      "errors": [],
+      "envelope": {
+        "schema_version": "3.0",
+        "message_id": "9f57735f-98fe-4a29-be12-3e235bfa2e91",
+        "message_type": "task_ack",
+        "source_module": "water",
+        "source_agent_id": "water.pressure-flow",
+        "target_module": "emergency",
+        "correlation_id": "7f3acb74-df02-4253-86f4-b34b9c704217",
+        "timestamp": "2026-12-10T19:59:12+02:00",
+        "simulated": true,
+        "scenario_id": "SCN-building-fire",
+        "payload": {
+          "task_type": "water.hydrant.assess",
+          "reason_code": "INVALID_INPUT"
+        },
+        "relationship_id": "R20",
+        "task_id": "cd5dfff4-7431-44b6-9c9c-01959ee84e95",
+        "status": "rejected"
+      }
+    }
+  ]
+}

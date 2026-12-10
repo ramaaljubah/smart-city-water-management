@@ -1,0 +1,140 @@
+{
+  "source": "Smart_City_Interactive_V8.html (Contract V3.0 payload catalog, mirrors Shared Technical Reference §6)",
+  "contracts": {
+    "transportation.road.closure.request": {
+      "kind": "task",
+      "sender": "W4",
+      "receiver": "T2",
+      "required": "segment_id:str; effective_from:time; effective_until:time; reason:str",
+      "optional": "evidence_ref:str",
+      "result_required": "segment_id:str; road_state_version:int; effective_from:time; effective_until:time; approval_ref:str",
+      "result_optional": ""
+    },
+    "transportation.route.plan": {
+      "kind": "task",
+      "sender": "H4/W4/C4/B4/A5",
+      "receiver": "T5",
+      "required": "origin:Point; destination:Point; mode:str; purpose:str",
+      "optional": "stops:Stop[]; avoid_segment_ids:str[]; vehicle_capacity_kg:num",
+      "result_required": "route_id:str; geometry:LineString; eta_s:int; road_state_version:int; valid_until:time",
+      "result_optional": "ordered_stop_ids:str[]"
+    },
+    "transportation.road.closed": {
+      "kind": "event",
+      "sender": "T2",
+      "receiver": "H4/W4/C4/B4/A5",
+      "required": "segment_id:str; effective_from:time; road_state_version:int; approval_ref:str; effective_until:time",
+      "optional": "geometry:LineString; evidence_ref:str",
+      "result_required": "",
+      "result_optional": ""
+    },
+    "transportation.road.reopened": {
+      "kind": "event",
+      "sender": "T2",
+      "receiver": "H4/W4/C4/B4/A5",
+      "required": "segment_id:str; effective_from:time; road_state_version:int; approval_ref:str",
+      "optional": "geometry:LineString; evidence_ref:str",
+      "result_required": "",
+      "result_optional": ""
+    },
+    "transportation.road.reopen.request": {
+      "kind": "task",
+      "sender": "W4",
+      "receiver": "T2",
+      "required": "segment_id:str; reason:str; observed_at:time",
+      "optional": "evidence_ref:str",
+      "result_required": "segment_id:str; road_state_version:int; approval_ref:str",
+      "result_optional": ""
+    },
+    "water.irrigation.availability": {
+      "kind": "event",
+      "sender": "W3",
+      "receiver": "A4",
+      "required": "zone_id:str; available_m3:num_or_null; window_start:time; window_end:time; quality_state:str; observed_at:time; valid_until:time",
+      "optional": "",
+      "result_required": "",
+      "result_optional": ""
+    },
+    "water.irrigation.assess": {
+      "kind": "task",
+      "sender": "A4",
+      "receiver": "W3",
+      "required": "zone_id:str; required_m3:num; window_start:time; window_end:time",
+      "optional": "",
+      "result_required": "zone_id:str; available_m3:num_or_null; quality_state:str; window_start:time; window_end:time; valid_until:time; source_ref:str",
+      "result_optional": ""
+    },
+    "energy.supply.status": {
+      "kind": "event",
+      "sender": "E1",
+      "receiver": "H2/W3/A4/C3",
+      "required": "facility_id:str; supply_state:str; backup_state:str; available_kw:num_or_null; observed_at:time; valid_until:time; source_ref:str",
+      "optional": "asset_id:str",
+      "result_required": "",
+      "result_optional": ""
+    },
+    "energy.capacity.assess": {
+      "kind": "task",
+      "sender": "W3/A4",
+      "receiver": "E5",
+      "required": "facility_id:str; asset_id:str; required_kw:num; window_start:time; window_end:time",
+      "optional": "",
+      "result_required": "capacity_state:str; available_kw:num_or_null; valid_until:time; source_ref:str",
+      "result_optional": ""
+    },
+    "water.consumption.summary": {
+      "kind": "event",
+      "sender": "W3",
+      "receiver": "ED1",
+      "required": "dataset_id:str; zone_id:str; volume_m3:num; window_start:time; window_end:time; source_ref:str; data_kind:str",
+      "optional": "",
+      "result_required": "",
+      "result_optional": ""
+    },
+    "water.incident.verified": {
+      "kind": "event",
+      "sender": "W1/W2",
+      "receiver": "C1",
+      "required": "asset_id:str; zone_id:str; category:str; observed_at:time; severity:str; source_ref:str",
+      "optional": "",
+      "result_required": "",
+      "result_optional": ""
+    },
+    "water.quality.alert": {
+      "kind": "event",
+      "sender": "W2",
+      "receiver": "C1",
+      "required": "zone_id:str; parameter:str; measured_value:num; unit:str; severity:str; observed_at:time; source_ref:str",
+      "optional": "",
+      "result_required": "",
+      "result_optional": ""
+    },
+    "water.hydrant.assess": {
+      "kind": "task",
+      "sender": "C3",
+      "receiver": "W1",
+      "required": "incident_point:Point; radius_m:num",
+      "optional": "",
+      "result_required": "hydrants:Hydrant[]; observed_at:time; valid_until:time; source_ref:str",
+      "result_optional": ""
+    },
+    "water.report.review": {
+      "kind": "task",
+      "sender": "B2",
+      "receiver": "W5",
+      "required": "report_id:str; source_ref:str; category:str; observed_at:time; zone_id:str",
+      "optional": "",
+      "result_required": "report_id:str; report_state:str; reason_code:str",
+      "result_optional": ""
+    },
+    "water.leak.detected": {
+      "kind": "event",
+      "sender": "W1",
+      "receiver": "platform",
+      "required": "asset_id:str; zone_id:str; pressure_kpa:num; flow_lps:num; observed_at:time",
+      "optional": "",
+      "result_required": "",
+      "result_optional": ""
+    }
+  }
+}

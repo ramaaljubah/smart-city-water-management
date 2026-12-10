@@ -1,0 +1,430 @@
+{
+  "scenario_id": "SCN-irrigation",
+  "variant": "negative",
+  "note": "Partner side = LOCAL MOCK.",
+  "messages": [
+    {
+      "direction": "out",
+      "channel": "external",
+      "origin": "water",
+      "accepted": 1,
+      "errors": [],
+      "envelope": {
+        "schema_version": "3.0",
+        "message_id": "fccd893c-5692-4e5c-bbc9-793a0e9b7af9",
+        "message_type": "event",
+        "source_module": "water",
+        "source_agent_id": "water.distribution-load",
+        "target_module": "agriculture",
+        "correlation_id": "aa190b8f-69df-42a9-8049-f82a3f3dc8b5",
+        "timestamp": "2026-12-10T19:44:12+02:00",
+        "simulated": true,
+        "scenario_id": "SCN-irrigation",
+        "payload": {
+          "zone_id": "ZONE-DEMO-01",
+          "available_m3": 20.0,
+          "window_start": "2026-12-10T19:44:12+02:00",
+          "window_end": "2026-12-10T20:36:12+02:00",
+          "quality_state": "safe",
+          "observed_at": "2026-12-10T19:44:12+02:00",
+          "valid_until": "2026-12-10T19:54:12+02:00"
+        },
+        "relationship_id": "R22",
+        "event_type": "water.irrigation.availability"
+      }
+    },
+    {
+      "direction": "out",
+      "channel": "external",
+      "origin": "water",
+      "accepted": 1,
+      "errors": [],
+      "envelope": {
+        "schema_version": "3.0",
+        "message_id": "c9146d67-0033-4b8c-9f12-e65c9bcaac04",
+        "message_type": "event",
+        "source_module": "water",
+        "source_agent_id": "water.distribution-load",
+        "target_module": "agriculture",
+        "correlation_id": "aa190b8f-69df-42a9-8049-f82a3f3dc8b5",
+        "timestamp": "2026-12-10T19:44:12+02:00",
+        "simulated": true,
+        "scenario_id": "SCN-irrigation",
+        "payload": {
+          "zone_id": "ZONE-DEMO-01",
+          "available_m3": 8.0,
+          "window_start": "2026-12-10T19:44:12+02:00",
+          "window_end": "2026-12-10T20:36:12+02:00",
+          "quality_state": "safe",
+          "observed_at": "2026-12-10T19:44:12+02:00",
+          "valid_until": "2026-12-10T19:54:12+02:00"
+        },
+        "relationship_id": "R22",
+        "event_type": "water.irrigation.availability"
+      }
+    },
+    {
+      "direction": "out",
+      "channel": "incident",
+      "origin": "water",
+      "accepted": 1,
+      "errors": [],
+      "envelope": {
+        "message_id": "3f450979-112e-4d7f-b579-45665702cafc",
+        "correlation_id": "db3105e4-5df0-4908-9269-f9a7bd1fb49e",
+        "source_module": "water",
+        "source_agent_id": "water.water-quality",
+        "timestamp": "2026-12-10T19:44:12+02:00",
+        "location": {
+          "lat": 31.53,
+          "lon": 35.1
+        },
+        "category": "water-quality",
+        "simulated": true,
+        "scenario_id": "SCN-irrigation"
+      }
+    },
+    {
+      "direction": "out",
+      "channel": "internal",
+      "origin": "water",
+      "accepted": 1,
+      "errors": [],
+      "envelope": {
+        "schema_version": "3.0",
+        "message_id": "877e1cf6-e91c-49c6-9f7f-fbd826151e07",
+        "message_type": "agent_activity",
+        "source_module": "water",
+        "source_agent_id": "water.water-quality",
+        "target_module": "platform",
+        "correlation_id": "db3105e4-5df0-4908-9269-f9a7bd1fb49e",
+        "timestamp": "2026-12-10T19:44:12+02:00",
+        "simulated": true,
+        "scenario_id": "SCN-irrigation",
+        "payload": {
+          "action": "local_handoff",
+          "summary": "Unsafe quality - hold allocations",
+          "counterpart_agent_id": "water.distribution-load"
+        },
+        "status": "sending",
+        "incident_id": "INC-20261210-W001"
+      }
+    },
+    {
+      "direction": "out",
+      "channel": "external",
+      "origin": "water",
+      "accepted": 1,
+      "errors": [],
+      "envelope": {
+        "schema_version": "3.0",
+        "message_id": "de58b302-269b-4089-b400-19fbfd57e93b",
+        "message_type": "event",
+        "source_module": "water",
+        "source_agent_id": "water.distribution-load",
+        "target_module": "agriculture",
+        "correlation_id": "db3105e4-5df0-4908-9269-f9a7bd1fb49e",
+        "timestamp": "2026-12-10T19:44:12+02:00",
+        "simulated": true,
+        "scenario_id": "SCN-irrigation",
+        "payload": {
+          "zone_id": "ZONE-DEMO-01",
+          "available_m3": null,
+          "window_start": "2026-12-10T19:44:12+02:00",
+          "window_end": "2026-12-10T20:36:12+02:00",
+          "quality_state": "unsafe",
+          "observed_at": "2026-12-10T19:44:12+02:00",
+          "valid_until": "2026-12-10T19:54:12+02:00"
+        },
+        "relationship_id": "R22",
+        "event_type": "water.irrigation.availability",
+        "incident_id": "INC-20261210-W001"
+      }
+    },
+    {
+      "direction": "out",
+      "channel": "internal",
+      "origin": "water",
+      "accepted": 1,
+      "errors": [],
+      "envelope": {
+        "schema_version": "3.0",
+        "message_id": "d0f723d2-33c7-43d5-ba0c-3fdbc2d78223",
+        "message_type": "agent_activity",
+        "source_module": "water",
+        "source_agent_id": "water.distribution-load",
+        "target_module": "platform",
+        "correlation_id": "db3105e4-5df0-4908-9269-f9a7bd1fb49e",
+        "timestamp": "2026-12-10T19:44:12+02:00",
+        "simulated": true,
+        "scenario_id": "SCN-irrigation",
+        "payload": {
+          "action": "local_decision",
+          "summary": "HOLD: ZONE-DEMO-01: unsafe quality - allocations held"
+        },
+        "status": "waiting",
+        "incident_id": "INC-20261210-W001"
+      }
+    },
+    {
+      "direction": "out",
+      "channel": "internal",
+      "origin": "water",
+      "accepted": 1,
+      "errors": [],
+      "envelope": {
+        "schema_version": "3.0",
+        "message_id": "105f8b9e-ba73-4582-88bc-bc0b0d09ec13",
+        "message_type": "agent_activity",
+        "source_module": "water",
+        "source_agent_id": "water.distribution-load",
+        "target_module": "platform",
+        "correlation_id": "db3105e4-5df0-4908-9269-f9a7bd1fb49e",
+        "timestamp": "2026-12-10T19:44:12+02:00",
+        "simulated": true,
+        "scenario_id": "SCN-irrigation",
+        "payload": {
+          "action": "local_handoff",
+          "summary": "Distribution: allocations held for unsafe quality",
+          "counterpart_agent_id": "water.citizen-support"
+        },
+        "status": "sending",
+        "incident_id": "INC-20261210-W001"
+      }
+    },
+    {
+      "direction": "out",
+      "channel": "external",
+      "origin": "water",
+      "accepted": 1,
+      "errors": [],
+      "envelope": {
+        "schema_version": "3.0",
+        "message_id": "a2e46004-eef0-4f89-b6f7-83102d99be26",
+        "message_type": "event",
+        "source_module": "water",
+        "source_agent_id": "water.water-quality",
+        "target_module": "emergency",
+        "correlation_id": "db3105e4-5df0-4908-9269-f9a7bd1fb49e",
+        "timestamp": "2026-12-10T19:44:12+02:00",
+        "simulated": true,
+        "scenario_id": "SCN-irrigation",
+        "payload": {
+          "zone_id": "ZONE-DEMO-01",
+          "parameter": "turbidity",
+          "measured_value": 8.0,
+          "unit": "NTU",
+          "severity": "major",
+          "observed_at": "2026-12-10T19:44:12+02:00",
+          "source_ref": "FIX-WATER-01"
+        },
+        "relationship_id": "R20",
+        "event_type": "water.quality.alert",
+        "incident_id": "INC-20261210-W001",
+        "location": {
+          "lat": 31.53,
+          "lon": 35.1
+        }
+      }
+    },
+    {
+      "direction": "out",
+      "channel": "external",
+      "origin": "water",
+      "accepted": 1,
+      "errors": [],
+      "envelope": {
+        "schema_version": "3.0",
+        "message_id": "6cfffbc3-92ad-49ea-a6df-4dac1cd45914",
+        "message_type": "event",
+        "source_module": "water",
+        "source_agent_id": "water.water-quality",
+        "target_module": "emergency",
+        "correlation_id": "db3105e4-5df0-4908-9269-f9a7bd1fb49e",
+        "timestamp": "2026-12-10T19:44:12+02:00",
+        "simulated": true,
+        "scenario_id": "SCN-irrigation",
+        "payload": {
+          "asset_id": "PIPE-DEMO-01",
+          "zone_id": "ZONE-DEMO-01",
+          "category": "water_quality",
+          "observed_at": "2026-12-10T19:44:12+02:00",
+          "severity": "major",
+          "source_ref": "FIX-WATER-01"
+        },
+        "relationship_id": "R20",
+        "event_type": "water.incident.verified",
+        "incident_id": "INC-20261210-W001",
+        "location": {
+          "lat": 31.53,
+          "lon": 35.1
+        }
+      }
+    },
+    {
+      "direction": "out",
+      "channel": "internal",
+      "origin": "water",
+      "accepted": 1,
+      "errors": [],
+      "envelope": {
+        "schema_version": "3.0",
+        "message_id": "61d8440e-a51c-486d-9e90-f2c6ae6853fb",
+        "message_type": "agent_activity",
+        "source_module": "water",
+        "source_agent_id": "water.water-quality",
+        "target_module": "platform",
+        "correlation_id": "db3105e4-5df0-4908-9269-f9a7bd1fb49e",
+        "timestamp": "2026-12-10T19:44:12+02:00",
+        "simulated": true,
+        "scenario_id": "SCN-irrigation",
+        "payload": {
+          "action": "local_handoff",
+          "summary": "Quality advisory for affected zone",
+          "counterpart_agent_id": "water.citizen-support"
+        },
+        "status": "sending",
+        "incident_id": "INC-20261210-W001"
+      }
+    },
+    {
+      "direction": "in",
+      "channel": "external",
+      "origin": "local-mock",
+      "accepted": 1,
+      "errors": [],
+      "envelope": {
+        "schema_version": "3.0",
+        "message_id": "ab12d7c3-eb05-4e74-af42-e67f69cabe0f",
+        "message_type": "task_request",
+        "source_module": "agriculture",
+        "source_agent_id": "agriculture.resource-planning",
+        "target_module": "water",
+        "correlation_id": "aa190b8f-69df-42a9-8049-f82a3f3dc8b5",
+        "timestamp": "2026-12-10T19:44:12+02:00",
+        "simulated": true,
+        "scenario_id": "SCN-irrigation",
+        "payload": {
+          "task_type": "water.irrigation.assess",
+          "zone_id": "ZONE-DEMO-01",
+          "required_m3": 12,
+          "window_start": "2026-12-10T19:44:12+02:00",
+          "window_end": "2026-12-10T20:36:12+02:00"
+        },
+        "relationship_id": "R22",
+        "task_id": "552016a9-f0b4-4b1e-af8d-8ab3bee011de"
+      }
+    },
+    {
+      "direction": "out",
+      "channel": "external",
+      "origin": "water",
+      "accepted": 1,
+      "errors": [],
+      "envelope": {
+        "schema_version": "3.0",
+        "message_id": "41dc9259-ef6c-4739-82de-b5bbaba806a7",
+        "message_type": "task_ack",
+        "source_module": "water",
+        "source_agent_id": "water.distribution-load",
+        "target_module": "agriculture",
+        "correlation_id": "aa190b8f-69df-42a9-8049-f82a3f3dc8b5",
+        "timestamp": "2026-12-10T19:44:12+02:00",
+        "simulated": true,
+        "scenario_id": "SCN-irrigation",
+        "payload": {
+          "task_type": "water.irrigation.assess"
+        },
+        "relationship_id": "R22",
+        "task_id": "552016a9-f0b4-4b1e-af8d-8ab3bee011de",
+        "status": "accepted"
+      }
+    },
+    {
+      "direction": "out",
+      "channel": "external",
+      "origin": "water",
+      "accepted": 1,
+      "errors": [],
+      "envelope": {
+        "schema_version": "3.0",
+        "message_id": "06818ec1-3ae9-458b-8d70-b67306fe5837",
+        "message_type": "task_status",
+        "source_module": "water",
+        "source_agent_id": "water.distribution-load",
+        "target_module": "agriculture",
+        "correlation_id": "aa190b8f-69df-42a9-8049-f82a3f3dc8b5",
+        "timestamp": "2026-12-10T19:44:12+02:00",
+        "simulated": true,
+        "scenario_id": "SCN-irrigation",
+        "payload": {
+          "task_type": "water.irrigation.assess",
+          "zone_id": "ZONE-DEMO-01",
+          "available_m3": null,
+          "quality_state": "unsafe",
+          "window_start": "2026-12-10T19:44:12+02:00",
+          "window_end": "2026-12-10T20:36:12+02:00",
+          "valid_until": "2026-12-10T19:54:12+02:00",
+          "source_ref": "FIX-WATER-01"
+        },
+        "relationship_id": "R22",
+        "task_id": "552016a9-f0b4-4b1e-af8d-8ab3bee011de",
+        "status": "completed"
+      }
+    },
+    {
+      "direction": "in",
+      "channel": "external",
+      "origin": "local-mock",
+      "accepted": 1,
+      "errors": [],
+      "envelope": {
+        "schema_version": "3.0",
+        "message_id": "9277727d-da49-4d03-838b-77cd1b9ad8eb",
+        "message_type": "task_request",
+        "source_module": "agriculture",
+        "source_agent_id": "agriculture.resource-planning",
+        "target_module": "water",
+        "correlation_id": "aa190b8f-69df-42a9-8049-f82a3f3dc8b5",
+        "timestamp": "2026-12-10T19:59:12+02:00",
+        "simulated": true,
+        "scenario_id": "SCN-irrigation",
+        "payload": {
+          "task_type": "water.irrigation.assess",
+          "zone_id": "ZONE-DEMO-01",
+          "required_m3": 12,
+          "window_start": "2026-12-10T19:59:12+02:00",
+          "window_end": "2026-12-10T20:51:12+02:00"
+        },
+        "relationship_id": "R22",
+        "task_id": "744c3bf2-ace2-49c4-94a7-f62c0e18e58f"
+      }
+    },
+    {
+      "direction": "out",
+      "channel": "external",
+      "origin": "water",
+      "accepted": 1,
+      "errors": [],
+      "envelope": {
+        "schema_version": "3.0",
+        "message_id": "6c910f36-192b-4476-a21b-67c10d7821a7",
+        "message_type": "task_ack",
+        "source_module": "water",
+        "source_agent_id": "water.distribution-load",
+        "target_module": "agriculture",
+        "correlation_id": "aa190b8f-69df-42a9-8049-f82a3f3dc8b5",
+        "timestamp": "2026-12-10T19:59:12+02:00",
+        "simulated": true,
+        "scenario_id": "SCN-irrigation",
+        "payload": {
+          "task_type": "water.irrigation.assess",
+          "reason_code": "STALE_DATA"
+        },
+        "relationship_id": "R22",
+        "task_id": "744c3bf2-ace2-49c4-94a7-f62c0e18e58f",
+        "status": "rejected"
+      }
+    }
+  ]
+}
