@@ -28,8 +28,8 @@ const stateCls = s => ({normal:'ok', safe:'ok', completed:'ok', verified:'ok', r
   interrupted:'bad', unsafe:'bad', critical:'bad', rejected:'bad', closure_rejected:'bad', route_unavailable:'bad', timeout:'bad',
   stale_result:'bad', leak:'bad', closed:'bad', major:'warn', advisory:'warn', reduced:'warn', repair_in_progress:'warn',
   suspected:'warn', accepted:'info', requested:'info', under_review:'warn', not_confirmed:'mute', alert:'warn'}[s] || 'mute');
-const table = (cols, rows, rowAttr) => rows.length ? `<table><thead><tr>${cols.map(c => `<th>${c}</th>`).join('')}</tr></thead><tbody>${
-  rows.map((r, i) => `<tr ${rowAttr ? rowAttr(i) : ''}>${r.map(c => `<td>${c}</td>`).join('')}</tr>`).join('')}</tbody></table>` : '<div class="empty">Nothing yet.</div>';
+const table = (cols, rows, rowAttr) => rows.length ? `<div class="table-scroll"><table><thead><tr>${cols.map(c => `<th>${c}</th>`).join('')}</tr></thead><tbody>${
+  rows.map((r, i) => `<tr ${rowAttr ? rowAttr(i) : ''}>${r.map(c => `<td>${c}</td>`).join('')}</tr>`).join('')}</tbody></table></div>` : '<div class="empty">Nothing yet.</div>';
 const bar = (v, max, cls = '') => `<div class="bar ${cls}"><i style="width:${Math.max(0, Math.min(100, 100 * v / max))}%"></i></div>`;
 
 /* ---------------- dashboard ---------------- */

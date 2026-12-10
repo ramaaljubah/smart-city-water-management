@@ -56,7 +56,7 @@ class HubTransport:
         self.hub_url = hub_url.rstrip("/")
         self.client = client or httpx.Client(timeout=10.0, headers={"X-API-Key": api_key})
         self.poll_seconds = poll_seconds
-        self.cursor = 0
+        self.cursor: int | str = 0
         self.last_error: str | None = None
         self.last_ok: float | None = None
         self._stop = threading.Event()
@@ -91,25 +91,45 @@ class HubTransport:
         except (httpx.HTTPError, ValueError) as e:
             self.last_error = f"poll -> {e!r}"
             return 0
-        self.last_ok = time.time()
-        # The exact poll response shape is defined by the Hub (Shared Reference §§5-7);
-        # both a bare list and {"events": [...], "next"/"cursor": n} are accepted here.
+        if isinstance(data, dict) and "items" in data:
+            events, cursor = data["items"], data.get("next_cursor")
+            if not isinstance(events, list) or not isinstance(cursor, str):
+                self.last_error = "poll -> invalid items or next_cursor"
+                return 0
+            count = self._receive_batch(events)
+            self.cursor = cursor
+            self.last_ok = time.time()
+            self.last_error = None
+            return count
+
+        # Keep compatibility with the numeric cursors used by earlier adapters.
+        if not isinstance(data, (list, dict)) or not isinstance(self.cursor, int):
+            self.last_error = "poll -> invalid response for current cursor"
+            return 0
         events = data if isinstance(data, list) else data.get("events", [])
-        count = 0
-        for item in events:
-            env = item.get("envelope", item) if isinstance(item, dict) else None
-            seq = item.get("seq") if isinstance(item, dict) else None
-            if isinstance(seq, int):
-                self.cursor = max(self.cursor, seq)
-            if isinstance(env, dict) and env.get("target_module") == "water":
-                self.adapter.receive(env, origin="hub")
-                count += 1
+        if not isinstance(events, list):
+            self.last_error = "poll -> invalid legacy events list"
+            return 0
+        count = self._receive_batch(events)
+        sequences = [item["seq"] for item in events if isinstance(item, dict) and isinstance(item.get("seq"), int)]
+        self.cursor = max([self.cursor, *sequences])
         if isinstance(data, dict):
             nxt = data.get("next", data.get("cursor"))
             if isinstance(nxt, int):
                 self.cursor = max(self.cursor, nxt)
-        if not isinstance(data, dict) and events and not any(isinstance(e, dict) and "seq" in e for e in events):
+        elif not sequences:
             self.cursor += len(events)
+        self.last_ok = time.time()
+        self.last_error = None
+        return count
+
+    def _receive_batch(self, events: list) -> int:
+        count = 0
+        for item in events:
+            env = item.get("envelope", item) if isinstance(item, dict) else None
+            if isinstance(env, dict) and env.get("target_module") == "water":
+                self.adapter.receive(env, origin="hub")
+                count += 1
         return count
 
     def start(self) -> None:

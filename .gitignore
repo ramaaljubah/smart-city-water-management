@@ -2,5 +2,12 @@ __pycache__/
 *.pyc
 .venv/
 .env
+.env.*
+!.env.example
 data/
+*.db
+*.sqlite3
 .pytest_cache/
+
+# Local copies of the Integration Pack
+/docs/reference/

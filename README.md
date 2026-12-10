@@ -31,8 +31,7 @@ Health check: `curl http://localhost:8005/health`.
 Run the tests:
 
 ```bash
-pip install pytest
-python -m pytest -q          # 132 tests: agents, adapter rules, all scenarios (positive + negative), API
+python -m pytest -q
 ```
 
 Regenerate JSON Schemas, example messages and scenario evidence: `python scripts/generate_docs.py`.
@@ -46,7 +45,6 @@ Regenerate JSON Schemas, example messages and scenario evidence: `python scripts
 | Database + mock data | SQLite (19 tables); synthetic pipes, zones, tanks, dedicated hydrants, pump, road segments, readings, consumption | `water_app/db.py`, `fixtures/water_fixtures.json` |
 | 5 AI agents + communication | W1–W5 registered with exact IDs; internal hand-offs published as `agent_activity` through the adapter | `water_app/agents/` |
 | Cross-sector APIs | 15 contract directions, TASK request → ACK → result, EVENT publish/consume, validation, idempotency, staleness | `water_app/integration/`, `docs/INTEGRATION_CONTRACTS.md` |
-| GitHub | Repository prepared with history; push instructions below | — |
 
 ## Architecture
 
@@ -104,11 +102,9 @@ partner integration; the UI and every scenario result label them `local-mock`.
 
 ## Open points to confirm with Management
 
-The *Shared Technical Reference v3.0* PDF was not among the files available while building this foundation. Field
-lists were taken from the V3.0 payload catalog in `Smart_City_Interactive_V8.html` (stated to mirror §6) and the
-Water Integration Pack. Items to confirm are listed in `docs/INTEGRATION_CONTRACTS.md#open-points`, mainly: Hub poll
-response format and registry/registration endpoint, reason codes for duplicate/unauthorised messages, and whether a
-task may end in a `failed` status after an `accepted` ACK.
+The foundation uses the V3.0 payload catalog in `Smart_City_Interactive_V8.html` and the Water Integration Pack.
+Hub polling now handles the response specified by the Shared Technical Reference. The remaining differences and
+joint-test dependencies are listed under [Open points](docs/INTEGRATION_CONTRACTS.md#open-points).
 
 ## Repository layout
 
@@ -116,15 +112,8 @@ task may end in a `failed` status after an `accepted` ACK.
 water_app/            backend (FastAPI) – agents/, integration/, contracts.py, scenarios.py, db.py, world.py
 frontend/             dashboard (vanilla HTML/CSS/JS, no build step, works offline)
 fixtures/             synthetic infrastructure + baseline data
-tests/                pytest suite (132 tests)
+tests/                pytest suite
 docs/                 API.md, AGENTS.md, INTEGRATION_CONTRACTS.md, IMPLEMENTATION_CHECKLIST.md, schemas/, examples/
 evidence/             screenshots/, scenario_results.json, pytest report, INTEGRATION_TEST_EVIDENCE.md
 scripts/              generate_docs.py, screenshots.py
-```
-
-## Pushing to GitHub
-
-```bash
-git remote add origin https://github.com/<org>/<repo>.git
-git push -u origin main
 ```

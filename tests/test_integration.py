@@ -211,17 +211,22 @@ def test_outgoing_invalid_payload_is_blocked(svc):
 
 
 # ------------------------------------------------------------------ Hub transport (fake hub)
-def test_hub_transport_posts_with_api_key_and_polls(monkeypatch):
+@pytest.mark.parametrize("legacy", [False, True], ids=["v3-cursor", "legacy-numeric-cursor"])
+def test_hub_transport_posts_with_api_key_and_polls(monkeypatch, legacy):
     from water_app.config import settings
     from water_app.service import WaterService
-    posted, inbox = [], []
+    posted, inbox, cursors = [], [], []
 
     def handler(request: httpx.Request):
+        assert request.headers["X-API-Key"] == "secret"
         if request.method == "POST":
-            assert request.headers["X-API-Key"] == "secret"
             posted.append((request.url.path, request.read()))
             return httpx.Response(202, json={"accepted": True})
-        return httpx.Response(200, json={"events": inbox, "next": len(inbox)})
+        cursors.append(request.url.params["since"])
+        if legacy:
+            events = [{"seq": i, "envelope": msg} for i, msg in enumerate(inbox, start=1)]
+            return httpx.Response(200, json={"events": events, "next": 1})
+        return httpx.Response(200, json={"items": inbox, "next_cursor": "water:batch-01"})
 
     client = httpx.Client(transport=httpx.MockTransport(handler), headers={"X-API-Key": "secret"})
     monkeypatch.setattr(settings, "hub_url", "http://hub.test")
@@ -230,8 +235,11 @@ def test_hub_transport_posts_with_api_key_and_polls(monkeypatch):
     assert posted and posted[-1][0] == "/v1/events"
     req = envelope(svc, source="C3", key="water.hydrant.assess",
                    payload={"incident_point": {"lat": 31.53, "lon": 35.1}, "radius_m": 200})
-    inbox.append({"seq": 1, "envelope": req})
+    inbox.append(req)
     assert svc.transport.poll_once() == 1
+    inbox.clear()
+    assert svc.transport.poll_once() == 0
+    assert cursors == ["0", "1" if legacy else "water:batch-01"]
     paths = [p for p, _ in posted]
     assert paths.count("/v1/events") >= 3   # availability + ack + result
     assert svc.health()["integration_mode"] == "hub"

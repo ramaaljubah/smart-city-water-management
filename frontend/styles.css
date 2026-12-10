@@ -39,6 +39,7 @@ main{padding:18px 24px 60px;max-width:1500px;margin:0 auto}
 .kpi{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:14px 16px}
 .kpi .label{color:var(--muted);font-size:12px}.kpi .value{font-size:24px;font-weight:700;margin-top:4px;font-variant-numeric:tabular-nums}
 .kpi .hint{font-size:12px;color:var(--muted)}
+.table-scroll{overflow-x:auto}
 table{width:100%;border-collapse:collapse;font-size:13px}
 th{color:var(--muted);font-weight:550;text-align:left;padding:6px 8px;border-bottom:1px solid var(--line);white-space:nowrap}
 td{padding:7px 8px;border-bottom:1px solid rgba(29,58,79,.55);vertical-align:middle}
@@ -76,7 +77,7 @@ tr.click{cursor:pointer}tr.click:hover td{background:var(--panel2)}
 .feed{max-height:380px;overflow:auto;font-size:12.5px}
 .feed .it{padding:7px 0;border-bottom:1px solid rgba(29,58,79,.55);display:flex;gap:8px;align-items:baseline}
 .feed .t{color:var(--muted);font-family:var(--mono);font-size:11px;white-space:nowrap}
-.scenarios{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:12px;margin-bottom:16px}
+.scenarios{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(260px,100%),1fr));gap:12px;margin-bottom:16px}
 .scn{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:14px;display:flex;flex-direction:column;gap:8px}
 .scn .sid{font-family:var(--mono);font-size:12px;color:var(--water)}
 .scn .acc{font-size:12px;color:var(--muted);flex:1}
@@ -89,7 +90,7 @@ input,select,textarea{background:#0a1923;border:1px solid var(--line);color:var(
 input[type=number]{width:80px}
 .form{display:grid;gap:10px}.form label{display:grid;gap:4px;font-size:12px;color:var(--muted)}
 .result{font-size:13px;margin-top:6px}
-.controls{display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:14px}
+.controls{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(270px,100%),1fr));gap:14px}
 .controls>div{background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:12px;display:flex;flex-wrap:wrap;gap:8px;align-items:center}
 .controls h3{width:100%}
 .mock{font-size:10px;color:var(--warn);border:1px solid rgba(245,185,66,.5);border-radius:5px;padding:0 5px;margin-left:4px;font-weight:600}
