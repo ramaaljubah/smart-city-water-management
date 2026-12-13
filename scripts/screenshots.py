@@ -38,6 +38,7 @@ with sync_playwright() as p:
         pg.screenshot(path=f"{out}/{tab}.png", full_page=True)
         print("saved", tab)
     pg.set_viewport_size({"width": 390, "height": 844})
+    pg.click("#openMenu")
     pg.click('.tabs button[data-tab="dashboard"]')
     pg.wait_for_timeout(800)
     pg.screenshot(path=f"{out}/mobile_dashboard.png", full_page=False)

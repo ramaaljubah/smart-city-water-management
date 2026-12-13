@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" dir="ltr">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -8,64 +8,266 @@
 <link rel="stylesheet" href="/static/styles.css">
 </head>
 <body>
-<header class="topbar">
-  <div class="brand">
-    <div class="logo" aria-hidden="true">
-      <svg viewBox="0 0 24 24"><path d="M12 2.5c3.6 4.6 6.5 8.2 6.5 11.6A6.5 6.5 0 0 1 5.5 14.1C5.5 10.7 8.4 7.1 12 2.5z"/></svg>
-    </div>
-    <div>
-      <h1>Water Management <span class="ar">إدارة المياه</span></h1>
-      <p class="sub">Smart City Multi-Agent Ecosystem · module <code>water</code> · contract V3.0</p>
-    </div>
-  </div>
-  <div class="topstatus">
-    <span id="netStatus" class="pill">—</span>
-    <span id="modeBadge" class="pill warn" title="Partner responses come from local mocks">LOCAL MOCK PARTNERS</span>
-    <span class="clock" id="simTime">—</span>
-    <button class="ghost" id="resetBtn" title="Reset synthetic data">Reset data</button>
-  </div>
-</header>
+<svg class="icon-library" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+  <symbol id="i-brand" viewBox="0 0 24 24"><path d="M12 2.5C9.5 6.4 5 10.4 5 14.5a7 7 0 0 0 14 0c0-4.1-4.5-8.1-7-12Z"/><path d="M8.5 15a3.5 3.5 0 0 0 3.5 3.5"/></symbol>
+  <symbol id="i-overview" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/></symbol>
+  <symbol id="i-map" viewBox="0 0 24 24"><path d="m3 6 6-3 6 3 6-3v15l-6 3-6-3-6 3zM9 3v15m6-12v15"/></symbol>
+  <symbol id="i-activity" viewBox="0 0 24 24"><path d="M2 12h4l3-7 5 14 3-7h5"/></symbol>
+  <symbol id="i-alert" viewBox="0 0 24 24"><path d="m10.3 4.2-8 14A1.8 1.8 0 0 0 3.9 21h16.2a1.8 1.8 0 0 0 1.6-2.8l-8-14a2 2 0 0 0-3.4 0Z"/><path d="M12 9v4m0 4h.01"/></symbol>
+  <symbol id="i-people" viewBox="0 0 24 24"><circle cx="9" cy="7" r="4"/><path d="M2 21v-2a4 4 0 0 1 4-4h6a4 4 0 0 1 4 4v2m1-18a4 4 0 0 1 0 8m5 10v-2a4 4 0 0 0-3-4"/></symbol>
+  <symbol id="i-bot" viewBox="0 0 24 24"><rect x="4" y="7" width="16" height="13" rx="3"/><path d="M12 7V3H8M2 13h2m16 0h2M9 12v2m6-2v2"/></symbol>
+  <symbol id="i-links" viewBox="0 0 24 24"><path d="M10 13a4 4 0 0 0 6 .5l4-4a4 4 0 0 0-5.7-5.7L12 6m2 5a4 4 0 0 0-6-.5l-4 4a4 4 0 0 0 5.7 5.7L12 18"/></symbol>
+  <symbol id="i-flask" viewBox="0 0 24 24"><path d="M9 3h6m-5 0v7L4 18a2 2 0 0 0 1.6 3h12.8a2 2 0 0 0 1.6-3l-6-8V3M7 15h10"/></symbol>
+  <symbol id="i-log" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="m7 9 3 3-3 3m6 0h4"/></symbol>
+  <symbol id="i-panel" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16"/></symbol>
+  <symbol id="i-menu" viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16"/></symbol>
+  <symbol id="i-close" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></symbol>
+  <symbol id="i-refresh" viewBox="0 0 24 24"><path d="M20 7v5h-5M4 17v-5h5m-4-3a8 8 0 0 1 13-3l2 2M4 16l2 2a8 8 0 0 0 13-3"/></symbol>
+  <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></symbol>
+  <symbol id="i-chevron" viewBox="0 0 24 24"><path d="m9 18 6-6-6-6"/></symbol>
+  <symbol id="i-arrow" viewBox="0 0 24 24"><path d="M5 12h14m-6-6 6 6-6 6"/></symbol>
+  <symbol id="i-gauge" viewBox="0 0 24 24"><path d="M5 19a9 9 0 1 1 14 0H5Zm7-5 4-4M6 12h1m5-6v1m5 5h1"/><circle cx="12" cy="15" r="1"/></symbol>
+  <symbol id="i-waves" viewBox="0 0 24 24"><path d="M2 6c2 0 2-2 4-2s3 2 6 2 4-2 6-2 2 2 4 2M2 13c2 0 2-2 4-2s3 2 6 2 4-2 6-2 2 2 4 2M2 20c2 0 2-2 4-2s3 2 6 2 4-2 6-2 2 2 4 2"/></symbol>
+  <symbol id="i-storage" viewBox="0 0 24 24"><ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v14c0 1.7 3.6 3 8 3s8-1.3 8-3V5M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3"/></symbol>
+  <symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 22s8-3.5 8-9V5l-8-3-8 3v8c0 5.5 8 9 8 9Z"/><path d="m9 12 2 2 4-4"/></symbol>
+  <symbol id="i-tools" viewBox="0 0 24 24"><path d="M14.7 6.3a4 4 0 0 0-5.2 5.2l-6 6a2 2 0 0 0 3 3l6-6a4 4 0 0 0 5.2-5.2l-2.2 2.2-2-2z"/></symbol>
+  <symbol id="i-truck" viewBox="0 0 24 24"><path d="M3 5h12v12H3zm12 5h4l3 4v3h-7"/><circle cx="7" cy="18" r="2"/><circle cx="18" cy="18" r="2"/></symbol>
+  <symbol id="i-leaf" viewBox="0 0 24 24"><path d="M20 4c-2 3-7 1-12 4a6 6 0 0 0 6 10c5-2 6-8 6-14ZM4 21l10-9"/></symbol>
+  <symbol id="i-zap" viewBox="0 0 24 24"><path d="m13 2-9 12h7l-1 8 10-12h-7l1-8z"/></symbol>
+  <symbol id="i-book" viewBox="0 0 24 24"><path d="M12 6a7 7 0 0 0-5-2H3v15h4a7 7 0 0 1 5 2 7 7 0 0 1 5-2h4V4h-4a7 7 0 0 0-5 2v15"/></symbol>
+  <symbol id="i-emergency" viewBox="0 0 24 24"><path d="M9 3h6v6h6v6h-6v6H9v-6H3V9h6z"/></symbol>
+  <symbol id="i-waste" viewBox="0 0 24 24"><path d="M3 6h18M8 6V3h8v3M5 6l1 15h12l1-15M10 10v7m4-7v7"/></symbol>
+  <symbol id="i-zones" viewBox="0 0 24 24"><path d="m3 7 9-4 9 4-9 4-9-4Zm0 5 9 4 9-4M3 17l9 4 9-4"/></symbol>
+  <symbol id="i-pipe" viewBox="0 0 24 24"><path d="M4 6h4v5h8V6h4v6a3 3 0 0 1-3 3H7a3 3 0 0 1-3-3V6ZM2 6h8m4 0h8"/></symbol>
+  <symbol id="i-hydrant" viewBox="0 0 24 24"><path d="M8 20V9a4 4 0 0 1 8 0v11M6 20h12m-6-17v2M8 11H5v4h3m8-4h3v4h-3m-8-5h8"/></symbol>
+  <symbol id="i-road" viewBox="0 0 24 24"><path d="M7 3 3 21M17 3l4 18M12 4v3m0 4v3m0 4v3"/></symbol>
+  <symbol id="i-search" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 4 4"/></symbol>
+  <symbol id="i-fit" viewBox="0 0 24 24"><path d="M9 4H4v5m11-5h5v5M4 15v5h5m11-5v5h-5"/><circle cx="12" cy="12" r="2"/></symbol>
+  <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+  <symbol id="i-minus" viewBox="0 0 24 24"><path d="M5 12h14"/></symbol>
+</svg>
 
-<nav class="tabs" role="tablist">
-  <button data-tab="dashboard" class="active">Dashboard</button>
-  <button data-tab="map">City map</button>
-  <button data-tab="agents">Agents</button>
-  <button data-tab="integrations">Integrations</button>
-  <button data-tab="citizen">Citizen portal</button>
-  <button data-tab="simulation">Crisis simulation</button>
-  <button data-tab="log">Message log</button>
-</nav>
+<div class="app-shell">
+  <aside class="sidebar" id="sidebar">
+    <div class="brand">
+      <span class="logo"><svg class="icon" aria-hidden="true"><use href="#i-brand"/></svg></span>
+      <div class="brand-copy">
+        <strong>Smart Water<br>Management</strong>
+        <span>Smart City | Water Sector</span>
+      </div>
+      <button class="icon-button mobile-only" id="closeMenu" type="button" aria-label="Close navigation"><svg class="icon" aria-hidden="true"><use href="#i-close"/></svg></button>
+    </div>
+    <nav class="tabs" aria-label="Main navigation">
+      <div class="nav-group">
+        <span class="nav-heading">Operations</span>
+        <button type="button" data-tab="dashboard" data-label="Overview" class="active" aria-current="page" aria-controls="tab-dashboard"><svg class="icon" aria-hidden="true"><use href="#i-overview"/></svg><span>Overview</span></button>
+        <button type="button" data-tab="map" data-label="Network Map" aria-controls="tab-map"><svg class="icon" aria-hidden="true"><use href="#i-map"/></svg><span>Network Map</span></button>
+        <button type="button" data-tab="monitoring" data-label="Water Monitoring" aria-controls="tab-monitoring"><svg class="icon" aria-hidden="true"><use href="#i-activity"/></svg><span>Water Monitoring</span></button>
+        <button type="button" data-tab="incidents" data-label="Incidents &amp; Maintenance" aria-controls="tab-incidents"><svg class="icon" aria-hidden="true"><use href="#i-alert"/></svg><span>Incidents &amp; Maintenance</span></button>
+        <button type="button" data-tab="citizen" data-label="Citizen Services" aria-controls="tab-citizen"><svg class="icon" aria-hidden="true"><use href="#i-people"/></svg><span>Citizen Services</span></button>
+      </div>
+      <div class="nav-group">
+        <span class="nav-heading">System</span>
+        <button type="button" data-tab="agents" data-label="AI Agents" aria-controls="tab-agents"><svg class="icon" aria-hidden="true"><use href="#i-bot"/></svg><span>AI Agents</span></button>
+        <button type="button" data-tab="integrations" data-label="Sector Integrations" aria-controls="tab-integrations"><svg class="icon" aria-hidden="true"><use href="#i-links"/></svg><span>Sector Integrations</span></button>
+        <button type="button" data-tab="simulation" data-label="Simulation Lab" aria-controls="tab-simulation"><svg class="icon" aria-hidden="true"><use href="#i-flask"/></svg><span>Simulation Lab</span></button>
+        <button type="button" data-tab="log" data-label="Technical Logs" aria-controls="tab-log"><svg class="icon" aria-hidden="true"><use href="#i-log"/></svg><span>Technical Logs</span></button>
+      </div>
+    </nav>
+    <div class="sidebar-foot">
+      <svg class="icon" aria-hidden="true"><use href="#i-flask"/></svg>
+      <div><strong>Simulation environment</strong><span>Integration contract V3.0</span></div>
+    </div>
+  </aside>
+  <div class="scrim" id="menuScrim" hidden></div>
+  <div class="app-main" id="appMain">
+    <header class="topbar">
+      <div class="topbar-nav">
+        <button type="button" class="icon-button desktop-only" id="collapseSidebar" aria-controls="sidebar" aria-expanded="true" aria-label="Collapse sidebar" title="Collapse sidebar"><svg class="icon" aria-hidden="true"><use href="#i-panel"/></svg></button>
+        <button type="button" class="icon-button mobile-only" id="openMenu" aria-controls="sidebar" aria-expanded="false" aria-label="Open navigation"><svg class="icon" aria-hidden="true"><use href="#i-menu"/></svg></button>
+        <nav class="breadcrumb" aria-label="Breadcrumb">
+          <span class="breadcrumb-root">Water Operations</span><svg class="icon" aria-hidden="true"><use href="#i-chevron"/></svg><span id="currentPage" aria-current="page">Overview</span>
+        </nav>
+      </div>
+      <div class="topstatus">
+        <span id="netStatus" class="pill status-dot mute">Network pending</span>
+        <span id="modeBadge" class="pill mute">Mode pending</span>
+        <span class="clock"><svg class="icon" aria-hidden="true"><use href="#i-clock"/></svg><time id="simTime">Awaiting snapshot</time></span>
+        <button type="button" class="icon-button refresh-button" id="refreshBtn" aria-label="Refresh dashboard" title="Refresh data"><svg class="icon" aria-hidden="true"><use href="#i-refresh"/></svg><span>Refresh</span></button>
+        <button type="button" class="ghost reset-button" id="resetBtn" title="Reset synthetic data">Reset data</button>
+      </div>
+    </header>
 
-<main>
+<main id="mainContent">
+  <div class="page-heading">
+    <h1 id="pageTitle" tabindex="-1">Overview Dashboard</h1>
+    <p id="pageSubtitle">Monitor your water network, service conditions, incidents, and operational activities.</p>
+  </div>
+  <p id="loadState" class="app-feedback" role="status" hidden></p>
   <!-- DASHBOARD -->
-  <section id="tab-dashboard" class="tab active">
-    <div class="kpis" id="kpis"></div>
+  <section id="tab-dashboard" class="tab active" aria-labelledby="pageTitle">
+    <div class="kpis" id="kpis"><p class="empty" role="status">Loading network metrics…</p></div>
+    <div class="dashboard-grid">
+      <article class="card overview-card">
+        <header class="card-head">
+          <div><h2>Network Performance</h2><p>Latest pressure and flow readings by pipe</p></div>
+          <span class="card-icon"><svg class="icon" aria-hidden="true"><use href="#i-activity"/></svg></span>
+        </header>
+        <div id="performance"><p class="empty">Loading sensor readings…</p></div>
+        <footer class="card-foot"><button type="button" class="text-action" data-go="monitoring">Open Water Monitoring <svg class="icon" aria-hidden="true"><use href="#i-arrow"/></svg></button></footer>
+      </article>
+      <article class="card overview-card">
+        <header class="card-head">
+          <div><h2>Water Quality Overview</h2><p>Latest measurements by service zone</p></div>
+          <span class="card-icon teal"><svg class="icon" aria-hidden="true"><use href="#i-shield"/></svg></span>
+        </header>
+        <div id="qualityOverview"><p class="empty">Loading water quality…</p></div>
+      </article>
+    </div>
+    <div class="dashboard-grid">
+      <div class="dashboard-column">
+        <article class="card overview-card">
+          <header class="card-head">
+            <div><h2>Active Incidents</h2><p>Open cases across the water network</p></div>
+            <button type="button" class="text-action" data-go="incidents">View All <svg class="icon" aria-hidden="true"><use href="#i-arrow"/></svg></button>
+          </header>
+          <div id="incidents"><p class="empty">Loading incidents…</p></div>
+        </article>
+        <article class="card overview-card">
+          <header class="card-head">
+            <div><h2>Recent AI Agent Activity</h2><p>Operational updates from the water agents</p></div>
+            <button type="button" class="text-action" data-go="agents">View Agents <svg class="icon" aria-hidden="true"><use href="#i-arrow"/></svg></button>
+          </header>
+          <div id="recentActivity"><p class="empty">Loading agent activity…</p></div>
+        </article>
+        <article class="card overview-card">
+          <header class="card-head"><div><h2>Quick Actions</h2></div></header>
+          <div class="quick-actions">
+            <button type="button" data-go="incidents"><svg class="icon" aria-hidden="true"><use href="#i-alert"/></svg>Active Incidents</button>
+            <button type="button" data-go="map"><svg class="icon" aria-hidden="true"><use href="#i-map"/></svg>Network Map</button>
+            <button type="button" data-go="simulation" data-focus="qualSensor"><svg class="icon" aria-hidden="true"><use href="#i-flask"/></svg>Test Water Reading</button>
+            <button type="button" data-go="simulation"><svg class="icon" aria-hidden="true"><use href="#i-activity"/></svg>Simulation Lab</button>
+            <button type="button" data-go="integrations"><svg class="icon" aria-hidden="true"><use href="#i-links"/></svg>Integration Status</button>
+          </div>
+        </article>
+      </div>
+      <div class="dashboard-column">
+        <article class="card overview-card">
+          <header class="card-head">
+            <div><h2>Distribution &amp; Storage</h2><p>Tank levels and zone availability</p></div>
+            <span class="card-icon blue"><svg class="icon" aria-hidden="true"><use href="#i-storage"/></svg></span>
+          </header>
+          <div id="distributionOverview"><p class="empty">Loading distribution data…</p></div>
+        </article>
+        <article class="card overview-card">
+          <header class="card-head">
+            <div><h2>Sector Integration Status</h2><p id="integrationCaption">Configured cross-sector relationships</p></div>
+            <button type="button" class="text-action" data-go="integrations">View Integrations <svg class="icon" aria-hidden="true"><use href="#i-arrow"/></svg></button>
+          </header>
+          <div id="integrationSummary"><p class="empty">Loading integration status…</p></div>
+        </article>
+      </div>
+    </div>
+  </section>
+
+  <!-- MONITORING -->
+  <section id="tab-monitoring" class="tab">
     <div class="grid two">
-      <div class="card"><h2>Pipe pressure &amp; flow <small>W1</small></h2><div id="pipesTable"></div></div>
-      <div class="card"><h2>Water quality by zone <small>W2</small></h2><div id="qualityTable"></div></div>
+      <div class="card"><h2>Pipe pressure &amp; flow</h2><div id="pipesTable"></div></div>
+      <div class="card"><h2>Water quality by zone</h2><div id="qualityTable"></div></div>
     </div>
     <div class="grid three">
       <div class="card"><h2>Tank levels</h2><div id="tanks"></div></div>
-      <div class="card span2"><h2>Zone availability &amp; service <small>W3 · W5</small></h2><div id="zonesTable"></div></div>
+      <div class="card span2"><h2>Zone availability &amp; service</h2><div id="zonesTable"></div></div>
     </div>
-    <div class="card"><h2>Active incidents</h2><div id="incidents"></div></div>
+  </section>
+
+  <!-- INCIDENTS -->
+  <section id="tab-incidents" class="tab">
+    <div class="card"><h2>Incident register</h2><div id="incidentRegister"></div></div>
+    <div class="card"><h2>Maintenance requests</h2><div id="incidentMaintenance"></div></div>
   </section>
 
   <!-- MAP -->
   <section id="tab-map" class="tab">
-    <div class="grid map-layout">
-      <div class="card map-card">
-        <h2>Synthetic water network <small>schematic · not to scale of real infrastructure</small></h2>
-        <svg id="map" viewBox="0 0 900 640" role="img" aria-label="City water network map"></svg>
-        <div class="legend">
-          <span><i class="lg pipe"></i>Pipe</span><span><i class="lg pipe leak"></i>Leak</span>
-          <span><i class="lg road"></i>Road segment</span><span><i class="lg road closed"></i>Closed (T2)</span>
-          <span><i class="lg dot hyd"></i>Dedicated hydrant</span><span><i class="lg sq"></i>Tank</span>
-          <span><i class="lg dot inc"></i>Incident</span><span><i class="lg route"></i>Repair route (T5)</span>
+    <div id="mapSummary" class="map-summary" aria-label="Network counts"><p class="empty">Loading network counts…</p></div>
+    <div class="map-layout">
+      <article class="card network-map-card">
+        <header class="map-card-heading">
+          <div><h2>Network Operations Map</h2><p>Simulated city schematic · Not to scale</p></div>
+          <button type="button" id="mapFit" class="ghost map-tool"><svg class="icon" aria-hidden="true"><use href="#i-fit"/></svg>Fit to view</button>
+        </header>
+        <div class="map-toolbar" aria-label="Map tools">
+          <label class="map-search"><svg class="icon" aria-hidden="true"><use href="#i-search"/></svg>
+            <input type="search" id="mapSearch" aria-label="Search assets or zones" aria-controls="mapSearchResults" placeholder="Search assets or zones" autocomplete="off">
+          </label>
+          <div id="mapFilters" class="map-filters" role="group" aria-label="Map layers">
+            <button type="button" data-layer="all" aria-pressed="true">All</button>
+            <button type="button" data-layer="pipe" aria-pressed="false">Pipes</button>
+            <button type="button" data-layer="tank" aria-pressed="false">Tanks</button>
+            <button type="button" data-layer="hydrant" aria-pressed="false">Hydrants</button>
+            <button type="button" data-layer="segment" aria-pressed="false">Roads</button>
+            <button type="button" data-layer="incident" aria-pressed="false">Incidents</button>
+            <button type="button" data-layer="maintenance" aria-pressed="false">Maintenance</button>
+          </div>
         </div>
+        <div id="mapSearchResults" class="map-search-results" aria-label="Map search results" hidden></div>
+        <div class="map-stage">
+          <svg id="map" viewBox="0 0 900 640" role="group" aria-label="Interactive water network schematic">
+            <g id="mapFeatures"></g>
+          </svg>
+          <div class="map-north" aria-label="North is up"><span>N</span><svg viewBox="0 0 18 20" aria-hidden="true"><path d="M9 2l6 15-6-4-6 4z"/></svg></div>
+          <p id="mapEmpty" class="map-empty" role="status">Loading map data…</p>
+          <div class="map-zoom" role="group" aria-label="Map zoom">
+            <button type="button" id="mapZoomIn" class="icon-button" aria-label="Zoom in" title="Zoom in"><svg class="icon" aria-hidden="true"><use href="#i-plus"/></svg></button>
+            <button type="button" id="mapZoomOut" class="icon-button" aria-label="Zoom out" title="Zoom out" disabled><svg class="icon" aria-hidden="true"><use href="#i-minus"/></svg></button>
+          </div>
+        </div>
+        <div class="network-legend" aria-label="Map legend">
+          <section>
+            <h3>Water network</h3>
+            <div><span><i class="legend-line map-water"></i>Pipe</span>
+              <span><svg class="icon map-tank" aria-hidden="true"><use href="#i-storage"/></svg>Tank</span>
+              <span><svg class="icon map-hydrant" aria-hidden="true"><use href="#i-hydrant"/></svg>Hydrant</span>
+              <span><svg class="icon map-pump" aria-hidden="true"><use href="#i-zap"/></svg>Pump</span></div>
+          </section>
+          <section>
+            <h3>Roads &amp; maintenance</h3>
+            <div><span><i class="legend-line map-road"></i>Open road</span>
+              <span><i class="legend-line map-critical"></i>Closed road</span>
+              <span><i class="legend-line map-route"></i>Maintenance route</span>
+              <span><svg class="icon map-route" aria-hidden="true"><use href="#i-tools"/></svg>Depot</span></div>
+          </section>
+          <section>
+            <h3>Alerts &amp; incidents</h3>
+            <div><span><i class="legend-zone"></i>Affected zone</span>
+              <span><i class="legend-line map-leak"></i>Pipe leak</span>
+              <span><i class="legend-line map-warning"></i>Suspected leak</span>
+              <span><svg class="icon map-warning" aria-hidden="true"><use href="#i-alert"/></svg>Active incident</span>
+              <span><svg class="icon map-critical" aria-hidden="true"><use href="#i-alert"/></svg>Critical incident</span></div>
+          </section>
+        </div>
+      </article>
+      <div class="map-side">
+        <article class="card map-side-card" id="mapDetailsCard">
+          <header class="map-side-heading">
+            <div><svg class="icon" aria-hidden="true"><use href="#i-map"/></svg><h2 id="mapDetailTitle" tabindex="-1">Map Details</h2></div>
+            <button type="button" class="text-action" id="mapClearSelection" hidden>Clear selection</button>
+          </header>
+          <div id="mapDetail">
+            <div class="map-detail-empty"><svg class="icon" aria-hidden="true"><use href="#i-map"/></svg><p>Select an asset or incident on the map to inspect its details.</p></div>
+          </div>
+          <p id="mapSelectionStatus" class="map-sr-only" role="status"></p>
+        </article>
+        <article class="card map-side-card">
+          <header class="map-side-heading"><div><svg class="icon map-warning" aria-hidden="true"><use href="#i-alert"/></svg><h2>Active Incidents</h2></div></header>
+          <div id="mapIncidentList"><p class="empty">Loading incidents…</p></div>
+        </article>
+        <article class="card map-side-card">
+          <header class="map-side-heading"><div><svg class="icon map-route" aria-hidden="true"><use href="#i-tools"/></svg><h2>Maintenance</h2></div></header>
+          <div id="maintList"><p class="empty">Loading maintenance…</p></div>
+        </article>
       </div>
-      <div class="card"><h2>Details</h2><div id="mapDetail" class="muted">Select an element on the map.</div>
-        <h2 class="mt">Maintenance <small>W4</small></h2><div id="maintList"></div></div>
     </div>
   </section>
 
@@ -106,7 +308,7 @@
           <div id="reportResult" class="result"></div>
         </form>
         <h2 class="mt">Track a report</h2>
-        <div class="row"><input id="trackId" placeholder="RPT-…"><button class="ghost" id="trackBtn">Track</button></div>
+        <div class="row"><input id="trackId" placeholder="RPT-…" aria-label="Report reference"><button class="ghost" id="trackBtn">Track</button></div>
         <div id="trackResult" class="result"></div>
       </div>
       <div class="card"><h2>Public service status</h2><div id="publicStatus"></div>
@@ -117,14 +319,14 @@
 
   <!-- SIMULATION -->
   <section id="tab-simulation" class="tab">
-    <div class="notice">Each scenario resets the synthetic data, then drives the real agents through the shared adapter.
-      Partner responses come from <b>local mocks</b> that follow the V3.0 contracts — this is not joint-test evidence.</div>
+    <div class="notice">Each scenario resets the synthetic data, then drives the water agents through the shared adapter.
+      <span id="simulationMode"></span></div>
     <div class="scenarios" id="scenarios"></div>
     <div class="card"><h2>Last run</h2><div id="runResult" class="muted">Run a scenario.</div></div>
     <div class="card"><h2>Manual controls</h2>
       <div class="controls">
         <div><h3>Leak (W1)</h3><select id="leakPipe"></select><button data-act="leak">Inject 2 abnormal readings</button></div>
-        <div><h3>Quality (W2)</h3><select id="qualSensor"></select><input id="turb" type="number" value="8" step="0.5"> NTU
+        <div><h3>Quality (W2)</h3><select id="qualSensor" aria-label="Water quality sensor"></select><input id="turb" type="number" value="8" step="0.5" aria-label="Turbidity in NTU"> NTU
           <button data-act="quality">Send reading</button></div>
         <div><h3>Energy E1 → W3 <span class="mock">mock</span></h3><input id="kw" type="number" value="15"> kW
           <button data-act="e1">Publish supply status</button></div>
@@ -151,6 +353,8 @@
     </div>
   </section>
 </main>
+  </div>
+</div>
 <script src="/static/app.js"></script>
 </body>
 </html>
