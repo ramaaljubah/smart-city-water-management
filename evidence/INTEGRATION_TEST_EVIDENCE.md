@@ -8,8 +8,12 @@ tests with partner teams.
 |---|---|
 | `scenario_results.json` | 7 scenarios × (positive, negative) with every acceptance check |
 | `../docs/examples/SCN-*.json` | Every envelope exchanged in each run (request, ACK, result, events, hand-offs) |
-| `pytest_report.xml`, `pytest_passed_tests.txt` | 132 automated tests (JUnit XML + list) |
+| [`pytest_report.xml`](pytest_report.xml), [`pytest_passed_tests.txt`](pytest_passed_tests.txt) | Current submission suite with 170 passing tests (JUnit XML and list) |
 | `screenshots/` | Dashboard, map, agents, integrations, citizen portal, simulation, message log, mobile |
+
+The [available route](management/scenario_success_result.json) and [unavailable route](management/scenario_unavailable_result.json)
+Management case captures include the API checks, agent activity, Transportation responses, and final states.
+The current suite also verifies that an expired closure can reopen the road while a pending repair and its incident stay open.
 
 ## Coverage per link
 

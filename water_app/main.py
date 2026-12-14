@@ -5,8 +5,10 @@ from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import Any, Optional
 
-from fastapi import FastAPI, Header, HTTPException, Query, Request
+from fastapi import APIRouter, FastAPI, Header, HTTPException, Query, Request
+from fastapi.exceptions import RequestValidationError
 from fastapi.responses import FileResponse, JSONResponse
+from fastapi.routing import APIRoute
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
@@ -14,6 +16,7 @@ from . import contracts as K
 from .clock import clock
 from .config import settings
 from .integration.adapter import Rejection
+from .scenario_cases import ScenarioCase, run_scenario_case
 from .scenarios import SCENARIOS, run_scenario, simulate_repair
 from .service import WaterService
 
@@ -78,6 +81,21 @@ class ReportReviewIn(BaseModel):
     zone_id: str
     source_ref: str
     category: str = "drainage"
+
+
+class ScenarioCaseRoute(APIRoute):
+    def get_route_handler(self):
+        handler = super().get_route_handler()
+
+        async def validate_case(request: Request):
+            try:
+                return await handler(request)
+            except RequestValidationError as exc:
+                # Invalid inputs can include non-finite numbers that cannot be echoed in JSON.
+                errors = [{"type": error["type"], "loc": error["loc"], "msg": error["msg"]} for error in exc.errors()]
+                return JSONResponse({"detail": errors}, status_code=422)
+
+        return validate_case
 
 
 def create_app(service: WaterService | None = None) -> FastAPI:
@@ -231,8 +249,9 @@ def create_app(service: WaterService | None = None) -> FastAPI:
 
     @app.post("/api/maintenance/{request_id}/complete", tags=["W4 maintenance-dispatch"])
     def complete(request_id: str):
-        guard(simulate_repair, svc, request_id)
-        return svc.w4._mr(request_id)
+        with svc.lock:
+            guard(simulate_repair, svc, request_id)
+            return svc.w4._mr(request_id)
 
     @app.post("/api/maintenance/{request_id}/request-closure", tags=["W4 maintenance-dispatch"])
     def reclose(request_id: str, evidence: bool = True):
@@ -284,6 +303,14 @@ def create_app(service: WaterService | None = None) -> FastAPI:
         except ValueError as e:
             raise HTTPException(400, str(e))
 
+    case_router = APIRouter(route_class=ScenarioCaseRoute, tags=["simulation"])
+
+    @case_router.post("/api/scenario-cases/run")
+    def run_case(body: ScenarioCase):
+        return guard(run_scenario_case, svc, body)
+
+    app.include_router(case_router)
+
     @app.post("/api/simulation/reset", tags=["simulation"])
     def reset():
         with svc.lock:
@@ -304,11 +331,12 @@ def create_app(service: WaterService | None = None) -> FastAPI:
     @app.post("/api/mock/policy", tags=["local mocks"])
     def mock_policy(body: PolicyIn):
         mock_only()
-        unknown = set(body.values) - set(svc.partners.policy)
-        if unknown:
-            raise HTTPException(400, f"unknown policy keys {sorted(unknown)}")
-        svc.partners.policy.update(body.values)
-        return svc.partners.policy
+        with svc.lock:
+            unknown = set(body.values) - set(svc.partners.policy)
+            if unknown:
+                raise HTTPException(400, f"unknown policy keys {sorted(unknown)}")
+            svc.partners.policy.update(body.values)
+            return svc.partners.policy.copy()
 
     @app.post("/api/mock/e1/supply-status", tags=["local mocks"])
     def mock_e1(body: SupplyIn):

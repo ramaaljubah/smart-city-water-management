@@ -131,6 +131,11 @@ def test_w4_closure_expiry_triggers_reopen(svc):
     assert svc.w4.check_closure_expiry() == [svc.w4.requests()[0]["request_id"]]
     t = svc.db.one("SELECT * FROM tasks WHERE task_type='transportation.road.reopen.request'")
     assert t["state"] == "completed" and "expired" in t["request"]["payload"]["reason"]
+    mr = svc.w4.requests()[0]
+    assert mr["status"] == "crew_en_route"
+    assert mr["closure_state"] == "reopened"
+    assert svc.world.segment(mr["segment_id"])["state"] == "open"
+    assert svc.world.open_incident("leak", asset_id=mr["asset_id"]) is not None
 
 
 def test_w4_ignores_stale_road_version(svc):

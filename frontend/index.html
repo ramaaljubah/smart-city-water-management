@@ -321,8 +321,75 @@
   <section id="tab-simulation" class="tab">
     <div class="notice">Each scenario resets the synthetic data, then drives the water agents through the shared adapter.
       <span id="simulationMode"></span></div>
+    <section class="card playback-card" aria-labelledby="playbackTitle">
+      <header class="card-head playback-heading">
+        <div class="row">
+          <span class="card-icon cyan"><svg class="icon" aria-hidden="true"><use href="#i-flask"/></svg></span>
+          <div><h2 id="playbackTitle">Scenario Playback</h2>
+            <p>Run and compare water leak repair scenarios using JSON files or manual input.</p></div>
+        </div>
+      </header>
+      <div class="playback-modes" role="group" aria-label="Scenario input mode">
+        <button type="button" id="playbackJsonMode" aria-pressed="true" aria-controls="playbackUpload">JSON Playback</button>
+        <button type="button" id="playbackManualMode" aria-pressed="false" aria-controls="playbackManual">Manual Entry</button>
+      </div>
+      <form id="playbackForm">
+        <div id="playbackUpload" class="playback-upload">
+          <div class="playback-panel playback-file form">
+            <label for="playbackFile">Upload Scenario File</label>
+            <input type="file" id="playbackFile" accept=".json,application/json" aria-describedby="playbackFileHint">
+            <p id="playbackFileHint" class="muted small">Choose a version 1.0 scenario JSON file.</p>
+          </div>
+          <section class="playback-panel" aria-labelledby="playbackPreviewTitle">
+            <h3 id="playbackPreviewTitle">Preview Inputs</h3>
+            <div id="playbackPreview" aria-live="polite"><p class="muted small">Choose a file to preview its inputs.</p></div>
+          </section>
+        </div>
+        <fieldset id="playbackManual" class="playback-panel playback-manual" aria-label="Manual scenario inputs" disabled hidden>
+          <div class="playback-fields form">
+            <label>Pipe asset ID <input name="asset_id" value="PIPE-DEMO-01" required></label>
+            <label>Fixed simulation timestamp <input name="simulation_time" value="2026-12-10T19:44:12+02:00" required aria-describedby="playbackTimeHint"></label>
+          </div>
+          <p id="playbackTimeHint" class="muted small">Enter an ISO 8601 timestamp with seconds and a UTC offset.</p>
+          <div class="playback-fields">
+            <fieldset class="playback-reading form">
+              <legend>Reading 1</legend>
+              <label>Pressure (kPa) <input name="pressure_1" type="number" value="200" min="0" max="2000" step="any" required></label>
+              <label>Flow (L/s) <input name="flow_1" type="number" value="18" min="0" max="1000" step="any" required></label>
+            </fieldset>
+            <fieldset class="playback-reading form">
+              <legend>Reading 2</legend>
+              <label>Pressure (kPa) <input name="pressure_2" type="number" value="195" min="0" max="2000" step="any" required></label>
+              <label>Flow (L/s) <input name="flow_2" type="number" value="19" min="0" max="1000" step="any" required></label>
+            </fieldset>
+          </div>
+          <div class="playback-fields form playback-policy">
+            <label>Transportation routing response
+              <select name="routing" aria-describedby="playbackRoutingHint">
+                <option value="ok">Route Available</option>
+                <option value="no_route">Route Unavailable</option>
+              </select>
+            </label>
+            <div><span class="muted small">Road closure policy</span><p>Approve with evidence</p></div>
+          </div>
+          <p id="playbackRoutingHint" class="muted small">An available route lets W4 dispatch the crew. An unavailable route puts dispatch on hold.</p>
+        </fieldset>
+        <div class="playback-footer">
+          <p class="muted small">Each scenario run starts from the standard simulation baseline.</p>
+          <button id="playbackRun" type="submit" disabled>Run Scenario</button>
+        </div>
+      </form>
+      <p id="playbackError" class="app-feedback playback-feedback" data-tone="error" role="alert" hidden></p>
+      <p id="playbackStatus" class="small playback-status" role="status"></p>
+    </section>
+    <section id="playbackResult" class="card playback-result" aria-labelledby="playbackResultTitle" hidden></section>
+    <details id="playbackHistory" class="card playback-history" hidden>
+      <summary>Previous runs</summary>
+      <div id="playbackHistoryRows"></div>
+    </details>
+    <h2 class="simulation-section-title">Built-in scenarios</h2>
     <div class="scenarios" id="scenarios"></div>
-    <div class="card"><h2>Last run</h2><div id="runResult" class="muted">Run a scenario.</div></div>
+    <div class="card"><h2>Last built-in run</h2><div id="runResult" class="muted">Run a scenario.</div></div>
     <div class="card"><h2>Manual controls</h2>
       <div class="controls">
         <div><h3>Leak (W1)</h3><select id="leakPipe"></select><button data-act="leak">Inject 2 abnormal readings</button></div>
@@ -356,5 +423,6 @@
   </div>
 </div>
 <script src="/static/app.js"></script>
+<script src="/static/scenario_playback.js"></script>
 </body>
 </html>

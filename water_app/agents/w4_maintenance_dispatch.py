@@ -10,6 +10,7 @@ from datetime import timedelta
 
 from ..clock import clock, parse_time
 from ..config import settings
+from ..integration.adapter import Rejection
 from .base import Agent
 
 
@@ -41,13 +42,38 @@ class MaintenanceDispatchAgent(Agent):
 
     def _set(self, request_id: str, note: str, **changes) -> None:
         mr = self._mr(request_id)
-        timeline = (mr["timeline"] or []) + [{"at": clock.iso(), "status": changes.get("status", mr["status"]), "note": note}]
+        status = changes.get("status", mr["status"])
+        timeline = (mr["timeline"] or []) + [{"at": clock.iso(), "status": status, "note": note}]
         self.db.update("maintenance_requests", "request_id", request_id, {**changes, "timeline": timeline,
                                                                           "updated_at": clock.iso()})
-        self.mark("active", f"{request_id}: {note}")
+        self.mark("waiting" if status == "route_unavailable" else "active", f"{request_id}: {note}")
 
     def requests(self) -> list[dict]:
         return self.db.all("SELECT * FROM maintenance_requests ORDER BY created_at DESC")
+
+    @staticmethod
+    def _repair_recorded(mr: dict) -> bool:
+        return mr["status"] == "repair_completed" or any(
+            step["status"] == "repair_completed" for step in (mr["timeline"] or [])
+        )
+
+    @staticmethod
+    def _repair_status(mr: dict) -> str:
+        if not mr["status"].startswith("reopen_"):
+            return mr["status"]
+        # Older requests may have lost their repair status when expiry requested reopening.
+        return next((step["status"] for step in reversed(mr["timeline"] or [])
+                     if not step["status"].startswith("reopen_")), "assessing")
+
+    def _reopen_in_progress(self, mr: dict) -> bool:
+        task = self.db.one("SELECT state, context FROM tasks WHERE task_type='transportation.road.reopen.request' "
+                           "AND incident_id=? ORDER BY rowid DESC LIMIT 1", (mr["incident_id"],))
+        # T2 can complete the task before publishing road.reopened.
+        if not task or task["state"] not in ("requested", "accepted", "completed"):
+            return False
+        context = task["context"] or {}
+        return (context.get("request_id") == mr["request_id"]
+                and context.get("road_state_version", mr["road_state_version"]) == mr["road_state_version"])
 
     # ---------------------------------------------------------------- W1 -> W4
     def on_handoff(self, env: dict, context: dict) -> None:
@@ -162,31 +188,47 @@ class MaintenanceDispatchAgent(Agent):
     # ---------------------------------------------------------------- repair completion / reopening
     def complete_repair(self, request_id: str) -> dict:
         mr = self._mr(request_id)
-        self._set(request_id, "repair completed (synthetic)", status="repair_completed")
-        self.db.update("pipes", "asset_id", mr["asset_id"], {"status": "repaired"})
+        if mr["status"] == "completed":
+            return {"request_id": request_id, "status": "completed"}
+        if self._repair_status(mr) == "route_unavailable":
+            raise Rejection("CONFLICT", "Repair cannot be marked completed while crew dispatch is on hold.", 409)
+        if not self._repair_recorded(mr):
+            self._set(request_id, "repair completed (synthetic)", status="repair_completed")
+            self.db.update("pipes", "asset_id", mr["asset_id"], {"status": "repaired"})
         if mr["closure_state"] == "closed":
+            if self._reopen_in_progress(mr):
+                return {"request_id": request_id, "status": self._mr(request_id)["status"]}
             return self.request_reopen(request_id, "repair completed")
         self._close_out(mr)
         return {"request_id": request_id, "status": "completed"}
 
     def request_reopen(self, request_id: str, reason: str) -> dict:
         mr = self._mr(request_id)
-        self._set(request_id, f"reopen requested ({reason})", status="reopen_requested")
+        status = "reopen_requested" if self._repair_recorded(mr) else self._repair_status(mr)
+        self._set(request_id, f"reopen requested ({reason})", status=status)
         return self.adapter.send_task(source="W4", key="transportation.road.reopen.request",
                                       payload={"segment_id": mr["segment_id"], "reason": reason,
                                                "observed_at": clock.iso(), "evidence_ref": request_id},
                                       correlation_id=mr["correlation_id"], incident_id=mr["incident_id"],
-                                      context={"request_id": request_id})
+                                      context={"request_id": request_id, "road_state_version": mr["road_state_version"]})
 
     def on_reopen_update(self, task: dict, env: dict | None) -> None:
-        rid = (task["context"] or {}).get("request_id")
+        context = task["context"] or {}
+        rid = context.get("request_id")
         if not rid or task["state"] == "accepted":
             return
+        mr = self._mr(rid)
+        if (mr["closure_state"] != "closed"
+                or context.get("road_state_version", mr["road_state_version"]) != mr["road_state_version"]):
+            return
+        repaired = self._repair_recorded(mr)
         if task["state"] == "completed":
-            self._set(rid, f"T2 approved reopening v{env['payload']['road_state_version']}", status="reopen_approved")
+            status = "reopen_approved" if repaired else self._repair_status(mr)
+            self._set(rid, f"T2 approved reopening v{env['payload']['road_state_version']}", status=status)
         else:
-            self._set(rid, f"reopen {task['state']} ({task['reason_code']})", status="reopen_" + task["state"],
-                      reason_code=task["reason_code"])
+            status = "reopen_" + task["state"] if repaired else self._repair_status(mr)
+            reason_code = task["reason_code"] if repaired else mr["reason_code"]
+            self._set(rid, f"reopen {task['state']} ({task['reason_code']})", status=status, reason_code=reason_code)
 
     def on_road_reopened(self, env: dict) -> None:
         p = env["payload"]
@@ -199,11 +241,11 @@ class MaintenanceDispatchAgent(Agent):
             "effective_from": p["effective_from"], "effective_until": None})
         for mr in self.db.all("SELECT * FROM maintenance_requests WHERE segment_id=? AND status NOT IN ('completed')",
                               (p["segment_id"],)):
+            repaired = self._repair_recorded(mr)
             self._set(mr["request_id"], f"T2 published road.reopened v{p['road_state_version']}", closure_state="reopened",
-                      road_state_version=p["road_state_version"])
-            if mr["status"] in ("repair_completed", "reopen_requested", "reopen_approved") or \
-                    self._mr(mr["request_id"])["status"] in ("reopen_requested", "reopen_approved"):
-                self._close_out(self._mr(mr["request_id"]))
+                      road_state_version=p["road_state_version"], status=mr["status"] if repaired else self._repair_status(mr))
+            if repaired:
+                self._close_out(mr)
 
     def _close_out(self, mr: dict) -> None:
         self._set(mr["request_id"], "maintenance closed out", status="completed")
@@ -216,9 +258,9 @@ class MaintenanceDispatchAgent(Agent):
     def check_closure_expiry(self) -> list[str]:
         """Request reopening for approved closures whose effective_until has passed."""
         out = []
-        for mr in self.db.all("SELECT * FROM maintenance_requests WHERE closure_state='closed' AND status NOT IN "
-                              "('reopen_requested','reopen_approved','completed')"):
-            if mr["effective_until"] and parse_time(mr["effective_until"]) <= clock.now():
+        for mr in self.db.all("SELECT * FROM maintenance_requests WHERE closure_state='closed' AND status!='completed'"):
+            if (mr["effective_until"] and parse_time(mr["effective_until"]) <= clock.now()
+                    and not self._reopen_in_progress(mr)):
                 self.request_reopen(mr["request_id"], "closure expired")
                 out.append(mr["request_id"])
         return out

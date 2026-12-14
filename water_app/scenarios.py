@@ -8,7 +8,7 @@ from __future__ import annotations
 
 import uuid
 from datetime import timedelta
-from typing import Callable
+from typing import Callable, Sequence
 
 from .clock import clock
 from .service import WaterService
@@ -56,6 +56,16 @@ class Run:
     def decisions(self, agent: str) -> list[dict]:
         return self.svc.db.all("SELECT * FROM decisions WHERE agent_id=? ORDER BY seq", (agent,))
 
+    def execute(self, runner: Callable[[WaterService, Run], None]) -> dict:
+        self.svc.adapter.scenario_id = self.scenario_id
+        try:
+            runner(self.svc, self)
+        except Exception as e:  # report, don't crash the API
+            self.check("scenario completed without error", False, repr(e))
+        finally:
+            self.svc.adapter.scenario_id = None
+        return self.result()
+
     def result(self) -> dict:
         passed = all(c["passed"] for c in self.checks)
         row = {"run_id": str(uuid.uuid4()), "scenario_id": self.scenario_id, "variant": self.variant,
@@ -80,14 +90,17 @@ def simulate_repair(svc: WaterService, request_id: str) -> dict:
 
 
 # ------------------------------------------------------------------------------ scenarios
-def water_road(svc: WaterService, r: Run) -> None:
+def water_road(svc: WaterService, r: Run, *,
+               readings: Sequence[tuple[str, float, float]] = (("PIPE-DEMO-01", 200, 18), ("PIPE-DEMO-01", 195, 19)),
+               expect_no_route: bool = False) -> None:
     P = svc.partners
     if r.variant == "negative":
         P.policy["T2.closure"] = "reject"
     P.e1_publish_supply(correlation_id=r.cid)
     svc.w3.publish_irrigation_availability("ZONE-DEMO-01", r.cid)
-    svc.w1.ingest("PIPE-DEMO-01", 200, 18)
-    out = svc.w1.ingest("PIPE-DEMO-01", 195, 19)
+    first, second = readings
+    svc.w1.ingest(*first)
+    out = svc.w1.ingest(*second)
     r.check("W1 verified leak after 2 consecutive abnormal readings", out["status"] == "leak_verified", str(out))
     r.check("water.leak.detected published to platform", len(r.events("water.leak.detected")) == 1)
     r.check("water.incident.verified sent to C1 (R20)", len(r.events("water.incident.verified")) == 1)
@@ -109,8 +122,12 @@ def water_road(svc: WaterService, r: Run) -> None:
     r.check("road.closed consumed; road version increased to 2", seg["state"] == "closed" and seg["road_state_version"] == 2,
             f"{seg['state']} v{seg['road_state_version']}")
     route = r.task("transportation.route.plan")
-    r.check("T5 route completed avoiding SEG-DEMO-01", route and route["state"] == "completed"
-            and route["request"]["payload"].get("avoid_segment_ids") == ["SEG-DEMO-01"])
+    avoids_closure = route and route["request"]["payload"].get("avoid_segment_ids") == ["SEG-DEMO-01"]
+    if expect_no_route:
+        r.check("T5 returned NO_ROUTE for the repair route request", avoids_closure and route["state"] == "rejected"
+                and route["reason_code"] == "NO_ROUTE" and route["result"] is None)
+    else:
+        r.check("T5 route completed avoiding SEG-DEMO-01", avoids_closure and route["state"] == "completed")
     avail = [e["envelope"]["payload"]["available_m3"] for e in r.events("water.irrigation.availability")]
     r.check("A4 availability updated 20 -> 8 m3", avail[:2] == [20, 8], str(avail))
     cap = r.task("energy.capacity.assess")
@@ -118,8 +135,22 @@ def water_road(svc: WaterService, r: Run) -> None:
             and cap["result"]["payload"]["capacity_state"] == "available")
     r.check("W3 planned simulated redistribution (no pump control)",
             any(d["decision"] == "PLAN_REDISTRIBUTION" for d in r.decisions("water.distribution-load")))
-    mr = svc.w4.requests()[0]
-    r.check("Crew route assigned", mr["status"] == "crew_en_route", mr["status"])
+    requests = svc.w4.requests()
+    if not requests:
+        r.check("W4 created a maintenance request", False)
+        return
+    mr = requests[0]
+    if expect_no_route:
+        r.check("W4 left the maintenance request on hold without assigning a route",
+                mr["status"] == "route_unavailable" and mr["route"] is None and mr["reason_code"] == "NO_ROUTE"
+                and any(d["decision"] == "HOLD" for d in r.decisions("water.maintenance-dispatch")))
+        r.check("Repair and road reopening were not started", r.task("transportation.road.reopen.request") is None
+                and all(step["status"] not in ("crew_en_route", "repair_completed", "completed") for step in mr["timeline"]))
+        return
+    assigned = mr["status"] == "crew_en_route" and mr["route"] is not None
+    r.check("Crew route assigned", assigned, mr["status"])
+    if not assigned:
+        return
     simulate_repair(svc, mr["request_id"])
     reopen = r.task("transportation.road.reopen.request")
     seg = svc.world.segment("SEG-DEMO-01")
@@ -305,13 +336,7 @@ def run_scenario(svc: WaterService, scenario_id: str, variant: str = "positive",
         if reset:
             clock.reset()
             svc.reset()
-        svc.adapter.scenario_id = scenario_id
-        r = Run(svc, scenario_id, variant)
         try:
-            RUNNERS[scenario_id](svc, r)
-        except Exception as e:  # report, don't crash the API
-            r.check("scenario completed without error", False, repr(e))
+            return Run(svc, scenario_id, variant).execute(RUNNERS[scenario_id])
         finally:
-            svc.adapter.scenario_id = None
             svc.partners.policy.update({"T2.closure": "approve_with_evidence", "T5.route": "ok", "E5.source_state": "valid"})
-        return r.result()

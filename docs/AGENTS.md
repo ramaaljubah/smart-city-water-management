@@ -66,6 +66,10 @@ assessing → closure_requested → closure_under_review → closure_approved �
 * Requests closure review (with `evidence_ref` = incident ID) from T2 and a route from T5 avoiding the segment.
 * Tracks T2's versioned `road.closed` / `road.reopened`; ignores older versions.
 * Requests reopening when the repair completes or when `effective_until` passes (`POST /api/maintenance/check-expiry`).
+  During expiry-driven reopening, a pending repair keeps its status and reason. When T2 confirms the road is open,
+  `closure_state` becomes `reopened`. A repair on hold keeps `route_unavailable` and its open incident.
+* Completes maintenance and resolves the incident when repair completion has been recorded and the road is open
+  or there is no road closure to clear. W5 receives a service-restoration notice at that point.
 * Never approves or publishes closures.
 
 ## W5 – Citizen Support (`water.citizen-support`)

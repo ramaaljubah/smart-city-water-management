@@ -1,0 +1,13 @@
+{
+  "format_version": "1.0",
+  "scenario_id": "SCN-water-road-01",
+  "simulation_time": "2026-12-10T19:44:12+02:00",
+  "mock_policy": {
+    "T2.closure": "approve_with_evidence",
+    "T5.route": "ok"
+  },
+  "readings": [
+    {"asset_id": "PIPE-DEMO-01", "pressure_kpa": 200, "flow_lps": 18},
+    {"asset_id": "PIPE-DEMO-01", "pressure_kpa": 195, "flow_lps": 19}
+  ]
+}
