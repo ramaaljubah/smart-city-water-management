@@ -136,19 +136,78 @@ def test_unavailable_case_expiry_reopens_road_and_preserves_hold(client, svc):
     assert client.post("/api/maintenance/check-expiry").json() == {"reopen_requested": []}
 
 
+def assert_completion_conflict(client, svc, reason):
+    request_id = svc.w4.requests()[0]["request_id"]
+    before = simulation_state(svc)
+    response = client.post(f"/api/maintenance/{request_id}/complete")
+    assert response.status_code == 409
+    assert response.json()["detail"]["error"] == "CONFLICT"
+    assert reason in response.json()["detail"]["detail"]
+    assert simulation_state(svc) == before
+
+
+def test_rejected_closure_blocks_repair(client, svc):
+    response = client.post("/api/scenarios/SCN-water-road-01/run?variant=negative")
+    assert response.json()["passed"]
+    clock.freeze(parse_time(FIXED_TIME))
+    mr = svc.w4.requests()[0]
+    assert mr["status"] == "closure_rejected" and mr["route"] is None
+    assert_completion_conflict(client, svc, "APPROVAL_REQUIRED")
+
+
+@pytest.mark.parametrize("accepted", [False, True])
+def test_pending_closure_blocks_repair(client, svc, monkeypatch, accepted):
+    def pending(request):
+        if accepted:
+            svc.partners._ack(request, "T2", "accepted")
+
+    monkeypatch.setattr(svc.partners, "_transportation_road_closure_request", pending)
+    clock.freeze(parse_time(FIXED_TIME))
+    svc.w1.ingest("PIPE-DEMO-01", 200, 18)
+    svc.w1.ingest("PIPE-DEMO-01", 195, 19)
+    assert svc.w4.requests()[0]["status"] == ("closure_under_review" if accepted else "closure_requested")
+    assert_completion_conflict(client, svc, "T2 closure approval")
+
+
+@pytest.mark.parametrize("missing", ["dispatch", "route", "mismatched_route"])
+def test_repair_requires_recorded_dispatch_and_assignment(client, svc, missing):
+    clock.freeze(parse_time(FIXED_TIME))
+    svc.w1.ingest("PIPE-DEMO-01", 200, 18)
+    svc.w1.ingest("PIPE-DEMO-01", 195, 19)
+    mr = svc.w4.requests()[0]
+    assert mr["status"] == "crew_en_route"
+    if missing == "dispatch":
+        changes = {"timeline": [s for s in mr["timeline"] if s["status"] != "crew_en_route"]}
+    else:
+        changes = {"route": None if missing == "route" else {**mr["route"], "route_id": "unassigned"}}
+    svc.db.update("maintenance_requests", "request_id", mr["request_id"], changes)
+    assert_completion_conflict(client, svc, "crew dispatch" if missing == "dispatch" else "valid route")
+
+
+def test_repeated_completion_is_a_noop(client, svc):
+    mr = run_case(client, "success")["maintenance"]
+    before = simulation_state(svc)
+    assert client.post(f"/api/maintenance/{mr['request_id']}/complete").json()["status"] == "completed"
+    assert simulation_state(svc) == before
+    notices = client.get("/api/citizen/status").json()["notices"]
+    assert sum(n["message"] == "Repair complete - service restoration" for n in notices) == 1
+
+
 def test_expiry_preserves_pending_route_and_open_incident(client, svc, monkeypatch):
     monkeypatch.setattr(svc.partners, "_transportation_route_plan", lambda request: None)
     svc.w1.ingest("PIPE-DEMO-01", 200, 18)
     svc.w1.ingest("PIPE-DEMO-01", 195, 19)
     maintenance = svc.w4.requests()[0]
     assert maintenance["status"] == "route_requested" and maintenance["route"] is None
-    notices = client.get("/api/citizen/status").json()["notices"]
     clock.freeze(parse_time(maintenance["effective_until"]))
+    assert_completion_conflict(client, svc, "route_requested")
+    notices = client.get("/api/citizen/status").json()["notices"]
 
     assert client.post("/api/maintenance/check-expiry").json() == {"reopen_requested": [maintenance["request_id"]]}
     reopened = svc.w4.requests()[0]
     assert reopened["closure_state"] == "reopened" and reopened["status"] == "route_requested"
     assert reopened["route"] is None
+    assert_completion_conflict(client, svc, "route_requested")
     assert svc.world.open_incident("leak", asset_id=maintenance["asset_id"]) is not None
     assert client.get("/api/citizen/status").json()["notices"] == notices
 
@@ -198,6 +257,9 @@ def test_repair_recorded_while_expiry_reopening_is_pending(client, svc, monkeypa
         response = client.post(f"/api/maintenance/{request_id}/complete")
     assert response.status_code == 200
     assert response.json()["status"] == "repair_completed"
+    before = simulation_state(svc)
+    assert client.post(f"/api/maintenance/{request_id}/complete").json()["status"] == "repair_completed"
+    assert simulation_state(svc) == before
     assert svc.world.open_incident("leak", asset_id=maintenance["asset_id"]) is not None
 
     [request] = requests

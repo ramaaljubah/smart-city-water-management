@@ -83,9 +83,10 @@ def simulate_repair(svc: WaterService, request_id: str) -> dict:
     """Simulation step: the crew finishes the repair and the pipe's synthetic sensor returns to baseline.
     W4 then requests reopening from T2 (it never reopens the road itself)."""
     mr = svc.w4._mr(request_id)
-    pipe = svc.world.pipe(mr["asset_id"])
     out = svc.w4.complete_repair(request_id)
-    svc.w1.ingest(pipe["asset_id"], pipe["baseline_kpa"], pipe["baseline_lps"])
+    if mr["status"] != "completed" and not svc.w4._repair_recorded(mr):
+        pipe = svc.world.pipe(mr["asset_id"])
+        svc.w1.ingest(pipe["asset_id"], pipe["baseline_kpa"], pipe["baseline_lps"])
     return out
 
 

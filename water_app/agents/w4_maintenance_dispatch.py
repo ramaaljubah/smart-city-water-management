@@ -186,13 +186,34 @@ class MaintenanceDispatchAgent(Agent):
                       "restoration_eta": clock.iso(eta)}, mr["correlation_id"], mr["incident_id"])
 
     # ---------------------------------------------------------------- repair completion / reopening
+    def _require_dispatch(self, mr: dict) -> None:
+        status = self._repair_status(mr)
+        if status == "route_unavailable":
+            raise Rejection("CONFLICT", "Repair cannot be marked completed while crew dispatch is on hold.", 409)
+        if mr["segment_id"] and (mr["closure_state"] not in ("closed", "reopened") or not mr["approval_ref"]):
+            raise Rejection("CONFLICT", f"Repair requires T2 closure approval ({mr['reason_code'] or status}).", 409)
+        if status != "crew_en_route":
+            raise Rejection("CONFLICT", f"Repair requires a dispatched crew (maintenance state: {status}).", 409)
+        if not any(step["status"] == "crew_en_route" for step in mr["timeline"] or []):
+            raise Rejection("CONFLICT", "No crew dispatch recorded for this repair.", 409)
+
+        # Match the assignment to the validated T5 result, even if T2 has since reopened the road.
+        task = self.db.one("SELECT state, context, result FROM tasks WHERE incident_id=? "
+                           "AND task_type='transportation.route.plan' ORDER BY rowid DESC LIMIT 1",
+                           (mr["incident_id"],))
+        route = mr["route"]
+        if (not isinstance(route, dict) or not route.get("route_id")
+                or not task or task["state"] != "completed"
+                or (task["context"] or {}).get("request_id") != mr["request_id"]
+                or (task["result"] or {}).get("payload") != route):
+            raise Rejection("CONFLICT", "Repair requires a valid route assigned by T5.", 409)
+
     def complete_repair(self, request_id: str) -> dict:
         mr = self._mr(request_id)
         if mr["status"] == "completed":
             return {"request_id": request_id, "status": "completed"}
-        if self._repair_status(mr) == "route_unavailable":
-            raise Rejection("CONFLICT", "Repair cannot be marked completed while crew dispatch is on hold.", 409)
         if not self._repair_recorded(mr):
+            self._require_dispatch(mr)
             self._set(request_id, "repair completed (synthetic)", status="repair_completed")
             self.db.update("pipes", "asset_id", mr["asset_id"], {"status": "repaired"})
         if mr["closure_state"] == "closed":
