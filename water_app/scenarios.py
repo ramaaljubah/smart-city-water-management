@@ -203,9 +203,6 @@ def building_fire(svc: WaterService, r: Run) -> None:
         t = r.task("water.hydrant.assess")
         r.check("Stale hydrant records -> STALE_DATA (pipe pressure NOT substituted)",
                 t["state"] == "rejected" and t["reason_code"] == "STALE_DATA", f"{t['state']} {t['reason_code']}")
-        for h in svc.world.hydrants():
-            svc.world.add_reading("hydrant", h["hydrant_id"], h["zone_id"], {"pressure_kpa": 345},
-                                  source_ref=svc.world.fx["source_refs"]["hydrants"])
         P.c3_hydrant_assess({"lat": 31.515, "lon": 35.127}, 150, correlation_id=r.cid)
         t = r.task("water.hydrant.assess")
         r.check("No hydrant within radius -> completed with empty list",
@@ -219,7 +216,9 @@ def building_fire(svc: WaterService, r: Run) -> None:
     res = t["result"]["payload"]
     ids = [h["hydrant_id"] for h in res["hydrants"]]
     r.check("ACK accepted then result completed", t["ack"]["status"] == "accepted" and t["state"] == "completed")
-    r.check("Returns dedicated fixture hydrants within 200 m", ids == ["HYD-DEMO-01", "HYD-DEMO-02"], str(ids))
+    r.check("Shared fixture returns HYD-DEMO-01 within 200 m", ids == ["HYD-DEMO-01"], str(ids))
+    r.check("Shared hydrant reports the reference point and 200 kPa",
+            any(h["location"] == point and h["pressure_kpa"] == 200 for h in res["hydrants"]))
     pipe_p = svc.world.latest_reading("pressure_flow", "PIPE-DEMO-01")["values_json"]["pressure_kpa"]
     r.check("Hydrant pressure comes from hydrant sensors, not pipe pressure",
             all(h["pressure_kpa"] != pipe_p for h in res["hydrants"]) and res["source_ref"] == "FIX-HYDRANT-01")

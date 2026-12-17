@@ -41,11 +41,11 @@
     {"tank_id": "TANK-DEMO-04", "zone_id": "ZONE-DEMO-04", "location": {"lat": 31.513, "lon": 35.093}, "capacity_m3": 700, "level_m3": 480}
   ],
   "hydrants": [
-    {"hydrant_id": "HYD-DEMO-01", "zone_id": "ZONE-DEMO-01", "location": {"lat": 31.530, "lon": 35.100}, "pressure_kpa": 350},
-    {"hydrant_id": "HYD-DEMO-02", "zone_id": "ZONE-DEMO-01", "location": {"lat": 31.5312, "lon": 35.1012}, "pressure_kpa": 340},
-    {"hydrant_id": "HYD-DEMO-03", "zone_id": "ZONE-DEMO-02", "location": {"lat": 31.546, "lon": 35.094}, "pressure_kpa": 360},
-    {"hydrant_id": "HYD-DEMO-04", "zone_id": "ZONE-DEMO-03", "location": {"lat": 31.528, "lon": 35.119}, "pressure_kpa": 330},
-    {"hydrant_id": "HYD-DEMO-05", "zone_id": "ZONE-DEMO-04", "location": {"lat": 31.516, "lon": 35.097}, "pressure_kpa": 345}
+    {"hydrant_id": "HYD-DEMO-01", "zone_id": "ZONE-DEMO-01", "location": {"lat": 31.530, "lon": 35.100}, "pressure_kpa": 200, "dedicated": true},
+    {"hydrant_id": "HYD-DEMO-02", "zone_id": "ZONE-DEMO-01", "location": {"lat": 31.5312, "lon": 35.1012}, "pressure_kpa": 340, "dedicated": false},
+    {"hydrant_id": "HYD-DEMO-03", "zone_id": "ZONE-DEMO-02", "location": {"lat": 31.546, "lon": 35.094}, "pressure_kpa": 360, "dedicated": false},
+    {"hydrant_id": "HYD-DEMO-04", "zone_id": "ZONE-DEMO-03", "location": {"lat": 31.528, "lon": 35.119}, "pressure_kpa": 330, "dedicated": false},
+    {"hydrant_id": "HYD-DEMO-05", "zone_id": "ZONE-DEMO-04", "location": {"lat": 31.516, "lon": 35.097}, "pressure_kpa": 345, "dedicated": false}
   ],
   "pumps": [
     {"asset_id": "PUMP-DEMO-01", "facility_id": "FAC-DEMO-03", "zone_id": "ZONE-DEMO-02", "location": {"lat": 31.548, "lon": 35.092}, "rated_kw": 12}
@@ -58,6 +58,10 @@
     {"asset_id": "PIPE-DEMO-04", "zone_id": "ZONE-DEMO-04"}
   ],
   "consumption_m3_per_hour": {"ZONE-DEMO-01": 142.5, "ZONE-DEMO-02": 188.0, "ZONE-DEMO-03": 96.4, "ZONE-DEMO-04": 121.7},
+  "waste_report_evidence": [
+    {"report_id": "REPORT-DEMO-01", "source_ref": "FIX-WATER-01", "zone_id": "ZONE-DEMO-01",
+     "category": "drainage", "asset_id": "PIPE-DEMO-01"}
+  ],
   "energy_fixture": {
     "_note": "Mock of Energy E1/E5 independent supply fixture (owned by Energy team). Values from the V3.0 reference example.",
     "facility_id": "FAC-DEMO-03", "asset_id": "PUMP-DEMO-01", "available_kw": 15,

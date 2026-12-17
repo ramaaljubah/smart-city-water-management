@@ -18,8 +18,11 @@ class Clock:
         self._offset = timedelta(0)
 
     def now(self) -> datetime:
+        return self.instant().replace(microsecond=0)
+
+    def instant(self) -> datetime:
         base = self._frozen or datetime.now(_tz())
-        return (base + self._offset).astimezone(_tz()).replace(microsecond=0)
+        return (base + self._offset).astimezone(_tz())
 
     def iso(self, dt: datetime | None = None) -> str:
         return (dt or self.now()).isoformat()

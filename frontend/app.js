@@ -139,7 +139,7 @@ const tankMeasured = tank => Number.isFinite(tank.level_m3) && Number.isFinite(t
 const tankPercent = tank => 100 * tank.level_m3 / tank.capacity_m3;
 
 function renderKpis() {
-  const pressure = S.pipes.map(pipe => pipe.reading?.pressure_kpa).filter(Number.isFinite);
+  const pressure = S.pipes.filter(pipe => pipe.reading_fresh).map(pipe => pipe.reading?.pressure_kpa).filter(Number.isFinite);
   const flow = S.pipes.map(pipe => pipe.reading?.flow_lps).filter(Number.isFinite);
   const measuredTanks = S.tanks.filter(tankMeasured);
   const storage = measuredTanks.reduce((sum, tank) => sum + tank.level_m3, 0);
@@ -260,9 +260,10 @@ function renderTanks() {
 
 function irrigation(zone) {
   if (zone.quality_state === 'unsafe') return '<span class="bad">Withheld</span>';
-  if (!Number.isFinite(zone.available_m3)) return 'Unavailable';
-  const expiry = Date.parse(zone.availability_valid_until);
-  if (!Number.isFinite(expiry) || expiry <= Date.parse(S.time)) return '<span class="muted">Expired</span>';
+  if (!zone.availability_observed_at || !zone.availability_valid_until) return 'No allocation record';
+  if (Date.parse(zone.availability_valid_until) <= Date.parse(S.time)) return '<span class="muted">Expired</span>';
+  if (!zone.availability_fresh) return '<span class="muted">Stale</span>';
+  if (zone.quality_state !== 'safe' || !Number.isFinite(zone.available_m3)) return 'Unknown';
   return `${number(zone.available_m3)} m³`;
 }
 
@@ -300,7 +301,8 @@ function renderDashboard() {
 function renderMonitoring() {
   setPanel('pipesTable', table(['Asset', 'Zone', 'Pressure', 'Baseline', 'Flow', 'Status'], S.pipes.map(pipe => {
     const reading = pipe.reading;
-    const status = !reading ? 'Awaiting sensor data' : pipe.reading_fresh ? pipe.status : 'Stale';
+    const status = !reading ? 'Awaiting sensor data' : !pipe.reading_fresh ? 'Stale'
+      : pipe.reading_complete ? pipe.status : 'Incomplete reading';
     return [`<code>${esc(pipe.asset_id)}</code>`, esc(zoneName(pipe.zone_id)),
       Number.isFinite(reading?.pressure_kpa) ? `${number(reading.pressure_kpa)} kPa` : '—',
       Number.isFinite(pipe.baseline_kpa) ? `${number(pipe.baseline_kpa)} kPa` : '—',
@@ -390,7 +392,10 @@ async function renderOverviewExtras() {
   const [activity, tasks, integrations, messages, health] = await Promise.allSettled([
     api('/api/activity?limit=12'), api('/api/tasks'), api('/api/integrations'),
     api('/api/messages?channel=external&limit=300'),
-    S.mode === 'hub' ? api('/health') : null,
+    S.mode === 'hub' ? api('/health').catch(error => {
+      if (error.body?.transport) return error.body;
+      throw error;
+    }) : null,
   ]);
   if (activeTab !== 'dashboard') return;
   if (activity.status === 'fulfilled') renderRecentActivity(activity.value, tasks.value || []);
@@ -640,7 +645,8 @@ function mapDetailsRows(item) {
     }
     case 'pipe':
       return [reading('Pressure', data.reading?.pressure_kpa, 'kPa'), reading('Flow', data.reading?.flow_lps, 'L/s'),
-        field('Reading status', data.reading ? (data.reading_fresh ? 'Fresh' : 'Stale') : 'Awaiting sensor data'),
+        field('Reading status', !data.reading ? 'Awaiting sensor data' : !data.reading_fresh ? 'Stale'
+          : data.reading_complete ? 'Fresh' : 'Incomplete reading'),
         reading('Baseline pressure', data.baseline_kpa, 'kPa'), reading('Baseline flow', data.baseline_lps, 'L/s'),
         reading('Diameter', data.diameter_mm, 'mm'), field('Associated road', road(data.segment_id)?.state)];
     case 'tank':
@@ -650,8 +656,14 @@ function mapDetailsRows(item) {
       return [reading('Pressure', data.pressure_kpa, 'kPa'),
         field('Reading status', Number.isFinite(data.pressure_kpa) ? (data.fresh ? 'Fresh' : 'Stale') : 'Awaiting sensor data')];
     case 'pump': {
-      const energy = S.energy.find(supply => supply.facility_id === data.facility_id);
+      const supply = S.energy.filter(record => record.facility_id === data.facility_id);
+      const energy = supply.find(record => record.asset_id === data.asset_id) || supply.find(record => record.asset_id == null);
+      const supplyStatus = !energy ? 'No supply record' : !energy.fresh ? 'Stale or expired'
+        : energy.supply_state === 'unavailable' ? 'Unavailable'
+        : energy.supply_state === 'unknown' || !Number.isFinite(energy.available_kw) ? 'Unknown'
+        : energy.available_kw === 0 ? 'No available power' : words(energy.supply_state);
       return [reading('Rated power', data.rated_kw, 'kW'), reading('Reported power', energy?.available_kw, 'kW'),
+        field('Supply status', supplyStatus),
         field('Backup supply', energy?.backup_state ? words(energy.backup_state) : ''), when('Supply observed', energy?.observed_at)];
     }
     case 'segment':
@@ -848,7 +860,7 @@ async function renderAgents() {
       <span>Failed <b>${a.counters.tasks_failed}</b></span><span>Errors <b>${a.counters.errors}</b></span></div></div>`).join('');
   const act = await api('/api/activity?limit=120');
   const counts = {};
-  act.activity.forEach(x => { if (x.counterpart) { const k = short(x.agent_id) + '>' + short(x.counterpart); counts[k] = (counts[k] || 0) + 1; } });
+  act.activity.forEach(x => { if (x.action === 'local_handoff' && x.counterpart) { const k = short(x.agent_id) + '>' + short(x.counterpart); counts[k] = (counts[k] || 0) + 1; } });
   const s = [`<defs><marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0,0L10,5L0,10z" fill="#40d6df"/></marker></defs>`];
   for (const [a, b] of LANES) {
     const [x1, y1] = POS[a], [x2, y2] = POS[b], n = counts[a + '>' + b] || 0;
@@ -861,7 +873,7 @@ async function renderAgents() {
     s.push(`<circle cx="${x}" cy="${y}" r="32" fill="#11283a" stroke="${c}" stroke-width="2.5"/><text x="${x}" y="${y - 2}" fill="#dbe8f0" font-size="15" font-weight="700" text-anchor="middle">${a.short}</text><text x="${x}" y="${y + 14}" fill="#7f9aad" font-size="9" text-anchor="middle">${esc(a.name.split(' ')[0])}</text>`);
   }
   $('lanes').innerHTML = s.join('');
-  const feed = [...act.activity.map(x => ({t: x.created_at, seq: x.seq, h: `<span class="badge">${short(x.agent_id)}</span>${x.counterpart ? ' → <span class="badge">' + short(x.counterpart) + '</span>' : ''} ${esc(x.summary)}`})),
+  const feed = [...act.activity.map(x => ({t: x.created_at, seq: x.seq, h: `<span class="badge">${short(x.agent_id)}</span>${x.counterpart ? (x.action === 'local_handoff' ? ' → ' : ' ← ') + '<span class="badge">' + short(x.counterpart) + '</span>' : ''} ${esc(x.summary)}`})),
     ...act.decisions.map(d => ({t: d.created_at, seq: d.seq + .5, h: `<span class="badge">${short(d.agent_id)}</span> <b class="${d.decision === 'HOLD' || d.decision === 'REJECTED' ? 'warn' : ''}">${esc(d.decision)}</b> ${esc(d.reason)}`}))]
     .sort((a, b) => (b.t || '').localeCompare(a.t || '') || b.seq - a.seq).slice(0, 80);
   $('activity').innerHTML = feed.length ? feed.map(f => `<div class="it"><span class="t">${fmtT(f.t)}</span><span>${f.h}</span></div>`).join('') : '<div class="empty">No activity yet — run a scenario.</div>';
@@ -946,15 +958,20 @@ async function renderScenarios() {
 }
 document.querySelectorAll('[data-act]').forEach(b => b.onclick = async () => {
   const out = x => { $('manualOut').textContent = JSON.stringify(x, null, 2); refresh(); };
+  const measurement = id => {
+    const value = $(id).valueAsNumber;
+    if (!Number.isFinite(value)) throw new Error('Enter a numeric value before submitting.');
+    return value;
+  };
   try {
     switch (b.dataset.act) {
       case 'leak': { const a = $('leakPipe').value; await post('/api/sensors/pressure-flow', {asset_id: a, pressure_kpa: 190, flow_lps: 19});
         return out(await post('/api/sensors/pressure-flow', {asset_id: a, pressure_kpa: 185, flow_lps: 20})); }
-      case 'quality': return out(await post('/api/sensors/quality', {asset_id: $('qualSensor').value, values: {turbidity_ntu: +$('turb').value}}));
-      case 'e1': return out(await post('/api/mock/e1/supply-status', {available_kw: +$('kw').value}));
-      case 'pump': return out(await post('/api/w3/pump-capacity', {required_kw: +$('reqkw').value}));
-      case 'hydrant': return out(await post('/api/mock/c3/hydrant-assess', {lat: 31.53, lon: 35.10, radius_m: +$('radius').value}));
-      case 'irrigation': return out(await post('/api/mock/a4/irrigation-assess', {zone_id: 'ZONE-DEMO-01', required_m3: +$('m3').value}));
+      case 'quality': return out(await post('/api/sensors/quality', {asset_id: $('qualSensor').value, values: {turbidity_ntu: measurement('turb')}}));
+      case 'e1': return out(await post('/api/mock/e1/supply-status', {available_kw: measurement('kw')}));
+      case 'pump': return out(await post('/api/w3/pump-capacity', {required_kw: measurement('reqkw')}));
+      case 'hydrant': return out(await post('/api/mock/c3/hydrant-assess', {lat: 31.53, lon: 35.10, radius_m: measurement('radius')}));
+      case 'irrigation': return out(await post('/api/mock/a4/irrigation-assess', {zone_id: 'ZONE-DEMO-01', required_m3: measurement('m3')}));
       case 'review': return out(await post('/api/mock/b2/report-review', {report_id: 'REPORT-UI-' + Date.now() % 10000, zone_id: 'ZONE-DEMO-01', source_ref: $('srcRef').value}));
       case 'edu': return out(await post('/api/w3/consumption-summary', {zone_id: $('eduZone').value}));
     }

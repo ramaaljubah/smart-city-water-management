@@ -13,10 +13,12 @@ from typing import TYPE_CHECKING
 
 from .. import contracts as K
 from ..clock import clock, parse_time
-from ..world import haversine_m
+from ..world import World, haversine_m
 
 if TYPE_CHECKING:  # pragma: no cover
     from .adapter import IntegrationAdapter
+
+USE_SUPPLY_FIXTURE = object()
 
 
 class MockPartners:
@@ -29,11 +31,11 @@ class MockPartners:
         self.policy = {
             "T2.closure": "approve_with_evidence",   # approve_with_evidence | reject
             "T5.route": "ok",                        # ok | no_route
-            "E5.available_kw": float(self.fx["energy_fixture"]["available_kw"]),
-            "E5.source_state": "valid",              # valid | expired | unknown
+            "E5.available_kw": self.fx["energy_fixture"]["available_kw"],
+            "E5.source_state": "valid",              # valid | expired | unknown | unavailable
         }
         self.road_versions: dict[str, int] = {s["segment_id"]: 1 for s in self.fx["road_segments"]}
-        self.closed: dict[str, dict] = {}
+        self.approved_closures: dict[str, dict] = {}
         self.inbox: list[dict] = []
         self.counter = 0
 
@@ -63,9 +65,14 @@ class MockPartners:
 
     def _event(self, source: str, key: str, payload: dict, correlation_id: str, rid: str,
                incident_id: str | None = None) -> dict:
+        location = None
+        if key in ("transportation.road.closed", "transportation.road.reopened"):
+            segment = next(s for s in self.fx["road_segments"] if s["segment_id"] == payload["segment_id"])
+            lon, lat = segment["geometry"]["coordinates"][0]
+            location = {"lat": lat, "lon": lon}
         env = self.adapter.envelope(message_type="event", source=source, target_module="water", payload=payload,
                                     correlation_id=correlation_id, relationship_id=rid, event_type=key,
-                                    incident_id=incident_id)
+                                    incident_id=incident_id, location=location)
         self._reply(env)
         return env
 
@@ -127,7 +134,7 @@ class MockPartners:
         approval = self._next_ref("APR")
         result = {"segment_id": seg, "road_state_version": self.road_versions[seg],
                   "effective_from": p["effective_from"], "effective_until": p["effective_until"], "approval_ref": approval}
-        self.closed[seg] = result
+        self.approved_closures[seg] = result
         self._record("T2", req, "approved", approval)
         self._result(req, "T2", result)
         geometry = next(s["geometry"] for s in self.fx["road_segments"] if s["segment_id"] == seg)
@@ -138,12 +145,13 @@ class MockPartners:
 
     def _transportation_road_reopen_request(self, req: dict) -> None:
         seg = req["payload"]["segment_id"]
-        if seg not in self.closed:
+        closure = self.approved_closures.get(seg)
+        if not closure or parse_time(closure["effective_from"]) > clock.instant():
             self._record("T2", req, "rejected", "segment not closed")
             self._ack(req, "T2", "rejected", "CONFLICT")
             return
         self._ack(req, "T2", "accepted")
-        approval = self.closed.pop(seg)["approval_ref"]
+        approval = self.approved_closures.pop(seg)["approval_ref"]
         self.road_versions[seg] += 1
         self._record("T2", req, "reopened", approval)
         self._result(req, "T2", {"segment_id": seg, "road_state_version": self.road_versions[seg], "approval_ref": approval})
@@ -172,13 +180,15 @@ class MockPartners:
                                  "valid_until": clock.iso(clock.now() + timedelta(minutes=10))})
 
     # ------------------------------------------------------------------ E1 / E5 Energy
-    def e1_publish_supply(self, *, available_kw: float | None = None, supply_state: str = "available",
+    def e1_publish_supply(self, *, available_kw=USE_SUPPLY_FIXTURE, supply_state: str = "available",
                           backup_state: str = "unavailable", valid_minutes: int = 10,
                           observed_offset_minutes: int = 0, correlation_id: str | None = None) -> dict:
         efx = self.fx["energy_fixture"]
+        if available_kw is USE_SUPPLY_FIXTURE:
+            available_kw = efx["available_kw"] if supply_state == "available" else None
         obs = clock.now() - timedelta(minutes=observed_offset_minutes)
         payload = {"facility_id": efx["facility_id"], "supply_state": supply_state, "backup_state": backup_state,
-                   "available_kw": efx["available_kw"] if available_kw is None else available_kw,
+                   "available_kw": available_kw,
                    "observed_at": clock.iso(obs), "valid_until": clock.iso(obs + timedelta(minutes=valid_minutes)),
                    "source_ref": efx["source_ref"], "asset_id": efx["asset_id"]}
         env = self._event("E1", "energy.supply.status", payload, correlation_id or K.uuid.uuid4().__str__(), "R14")
@@ -187,16 +197,26 @@ class MockPartners:
 
     def _energy_capacity_assess(self, req: dict) -> None:
         p = req["payload"]
+        if self.policy["E5.source_state"] == "unavailable":
+            self._record("E5", req, "rejected", "capacity service unavailable")
+            self._ack(req, "E5", "rejected", "SERVICE_UNAVAILABLE")
+            return
         if self.policy["E5.source_state"] == "expired":
             self._record("E5", req, "rejected", "supply fixture expired")
             self._ack(req, "E5", "rejected", "STALE_DATA")
             return
         self._ack(req, "E5", "accepted")
         efx = self.fx["energy_fixture"]
-        if self.policy["E5.source_state"] == "unknown":
+        supply = self.adapter.db.one(
+            "SELECT * FROM energy_status WHERE facility_id=? AND (asset_id=? OR asset_id IS NULL) "
+            "ORDER BY asset_id IS NULL", (p["facility_id"], p["asset_id"]))
+        limit = self.policy["E5.available_kw"]
+        if (self.policy["E5.source_state"] == "unknown" or not K._is_num(limit) or limit < 0
+                or not supply or not World.is_fresh(supply) or supply["supply_state"] not in ("available", "limited")
+                or not K._is_num(supply["available_kw"]) or supply["available_kw"] < 0):
             state, avail = "unknown", None
         else:
-            avail = self.policy["E5.available_kw"]
+            avail = min(limit, supply["available_kw"])
             state = "available" if p["required_kw"] <= avail else "insufficient"
         self._record("E5", req, state, f"required={p['required_kw']} available={avail}")
         self._result(req, "E5", {"capacity_state": state, "available_kw": avail,

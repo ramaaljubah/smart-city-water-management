@@ -11,10 +11,12 @@
     W4: 'Maintenance Dispatch', W5: 'Citizen Support',
   };
   const partnerAgents = {
-    'transportation.road-status': 'Transportation · T2',
-    'transportation.transportation-coordination': 'Transportation · T5',
-    'energy.energy-monitoring': 'Energy · E1',
-    'energy.energy-optimization': 'Energy · E5',
+    'transportation.road-status': ['T2', 'Road Status', 'Transportation and Mobility'],
+    'transportation.transportation-coordination': ['T5', 'Transportation Coordination', 'Transportation and Mobility'],
+    'energy.energy-monitoring': ['E1', 'Energy Monitoring', 'Energy'],
+    'energy.energy-optimization': ['E5', 'Energy Optimization', 'Energy'],
+    'emergency.intake-assessment': ['C1', 'Intake and Assessment', 'Emergency and Crisis Response'],
+    'agriculture.resource-planning': ['A4', 'Resource Planning', 'Agriculture and Food Security'],
   };
   const messageLabels = {
     'POST /v1/incidents': 'Platform incident',
@@ -182,7 +184,39 @@
 
   function agentLabel(id) {
     const code = SHORT[id];
-    return code ? `${code} · ${waterAgents[code]}` : partnerAgents[id] || id;
+    const partner = partnerAgents[id];
+    return code ? `${code} · ${waterAgents[code]}` : partner ? `${partner[2]} · ${partner[0]}` : id;
+  }
+
+  function externalPartners(messages, links) {
+    const partners = new Map();
+    for (const message of messages) {
+      const {relationship_id: relationship, msg_key: key, source_agent_id: sender, target} = message;
+      if (!message.accepted || !relationship || !sender) continue;
+      const inbound = message.direction === 'in';
+      const response = ['task_ack', 'task_status'].includes(message.message_type);
+      const from = response ? 'receiver_id' : 'sender_id';
+      const to = response ? 'sender_id' : 'receiver_id';
+      // The envelope records the target module. Resolve an agent only on an exact catalog match.
+      const recipients = new Set(links.filter(link => link.relationship_id === relationship && link.key === key
+        && link[from] === sender && link[to].split('.')[0] === target).map(link => link[to]));
+      const id = inbound ? sender : recipients.size === 1 ? [...recipients][0] : target;
+      if (!id || SHORT[id] || id === 'water' || id === 'platform') continue;
+      if (!partners.has(id)) partners.set(id, {relationships: new Set(), sent: new Set(), received: new Set()});
+      const partner = partners.get(id);
+      partner.relationships.add(relationship);
+      partner[inbound ? 'sent' : 'received'].add(messageLabels[key] || key);
+    }
+    return [...partners].map(([id, {relationships, sent, received}]) => {
+      const [code, name, sector] = partnerAgents[id] || [null, id, 'External partner'];
+      return `<div class="playback-partner" data-partner-id="${esc(id)}">
+        <svg class="icon" aria-hidden="true"><use href="#i-links"/></svg><div>
+        <strong>${esc(code ? `${code} · ${name}` : name)}</strong>
+        <span>${esc(`${sector} · ${[...relationships].join(', ')}`)}</span>
+        ${id !== name ? `<span>${esc(id)}</span>` : ''}
+        ${sent.size ? `<span>Sent: ${esc([...sent].join(', '))}</span>` : ''}
+        ${received.size ? `<span>Received: ${esc([...received].join(', '))}</span>` : ''}</div></div>`;
+    }).join('');
   }
 
   function activityTimeline(result) {
@@ -190,16 +224,28 @@
     const rows = [];
     for (const message of result.messages) {
       const {source_agent_id: agent, msg_key: key, counterpart_agent_id: counterpart} = message;
-      if (!SHORT[agent] && !partnerAgents[agent]) continue;
-      const related = counterpart ? `Handoff to ${agentLabel(counterpart)}` : messageLabels[key] || key;
+      if (!agent || (!SHORT[agent] && message.direction !== 'in')) continue;
+      let related = messageLabels[key] || key;
       const taskStatus = message.status ? words(message.status) : null;
-      const action = message.summary || ({task_request: `Requested ${related.toLowerCase()}`,
+      let action = message.summary || ({task_request: `Requested ${related.toLowerCase()}`,
         task_ack: `${taskStatus || 'Acknowledged'} ${related.toLowerCase()}`,
         task_status: `${taskStatus || 'Updated'} ${related.toLowerCase()}`,
         incident: 'Created incident record', event: `Published ${related.toLowerCase()}`}[message.message_type] || related);
+      if (message.message_type === 'agent_activity') {
+        // Hub activity envelopes are outbound telemetry. The recorded action describes the actual handoff.
+        if (key === 'local_handoff' && counterpart) {
+          related = `Sent to ${agentLabel(counterpart)}`;
+        } else if (key === 'handoff_received' || key === 'message_received') {
+          related = `Received by ${agentLabel(agent)}${counterpart ? ` · From ${agentLabel(counterpart)}` : ''}`;
+        } else if (key === 'startup') {
+          action = 'Agent initialized';
+          related = '';
+        }
+        if (message.status === 'error') action = message.summary || 'Agent activity failed';
+      }
       const state = message.status || (message.message_type === 'task_request' ? 'requested' : 'recorded');
       rows.push([agentLabel(agent), action, related, message.accepted ? state : 'rejected', message.reason_code]);
-      if (counterpart === 'water.citizen-support') {
+      if (key === 'local_handoff' && counterpart === 'water.citizen-support') {
         const index = notices.findIndex(notice => notice.source_agent === agent && notice.message === message.summary);
         if (index !== -1) {
           const [notice] = notices.splice(index, 1);
@@ -212,7 +258,7 @@
     }
     return rows.length ? `<ol class="playback-timeline" tabindex="0" aria-label="Recorded actions">${rows.map(([agent, action, related, state, reason]) =>
       `<li><div class="playback-timeline-agent">${esc(agent)}</div><div><strong>${esc(action)}</strong>
-        <span>${esc(related)}</span></div>${pill([words(state), reason].filter(Boolean).join(' · '), stateCls(state))}</li>`).join('')}</ol>`
+        ${related ? `<span>${esc(related)}</span>` : ''}</div>${pill([words(state), reason].filter(Boolean).join(' · '), stateCls(state))}</li>`).join('')}</ol>`
       : '<p class="muted small">No agent actions were recorded for this run.</p>';
   }
 
@@ -239,7 +285,7 @@
     const {route, assigned, repaired, unavailable} = outcome;
     const participants = result.participating_agents.map(code => `<li><span class="badge">${esc(code)}</span>
       ${esc(waterAgents[code] || code)}</li>`).join('');
-    const transportation = result.messages.some(message => message.source_agent_id?.startsWith('transportation.'));
+    const partners = externalPartners(result.messages, run.links);
     const checks = result.checks.map(check => `<li>${pill(check.passed ? 'Passed' : 'Failed', check.passed ? 'ok' : 'bad')}
       ${esc(check.name)}</li>`).join('');
     const pass = result.passed ? pill('Checks passed', 'ok') : pill('Checks failed', 'bad');
@@ -266,7 +312,8 @@
       <section class="playback-panel"><h3>Scenario Inputs</h3>${inputSummary(payload)}</section>
       <section class="playback-panel"><h3>Participating Agents</h3>
         ${participants ? `<ul class="playback-agents">${participants}</ul>` : '<p class="muted small">No participating agents were recorded.</p>'}
-        ${transportation ? '<div class="playback-partner"><svg class="icon" aria-hidden="true"><use href="#i-links"/></svg><div><strong>Transportation</strong><span>External partner · Local mock</span></div></div>' : ''}
+        <h3>External Partners</h3>
+        ${partners || '<p class="muted small">No external messages were recorded.</p>'}
       </section>
     </div>
     <section class="playback-panel playback-activity"><h3>Execution Timeline</h3>${activityTimeline(result)}</section>
@@ -298,8 +345,11 @@
     updateControls();
     status.textContent = 'Running the scenario through the Water agents…';
     try {
-      const result = await post('/api/scenario-cases/run', payload);
-      const run = {result, payload, source, outcome: describeOutcome(result)};
+      const [result, integration] = await Promise.all([
+        post('/api/scenario-cases/run', payload),
+        api('/api/integrations').catch(() => ({links: []})),
+      ]);
+      const run = {result, payload, source, links: integration.links, outcome: describeOutcome(result)};
       runs.push(run);
       renderResult(run);
       renderHistory();

@@ -18,81 +18,141 @@ from water_app import contracts as K  # noqa: E402
 from water_app.scenarios import SCENARIOS, run_scenario  # noqa: E402
 from water_app.service import WaterService  # noqa: E402
 
+LAT = {"type": "number", "minimum": -90, "maximum": 90}
+LON = {"type": "number", "minimum": -180, "maximum": 180}
+
+
+def pattern(regex):
+    return {"type": "string", "pattern": f"^{regex}$"}
+
+
+UUID4 = {**pattern(K.UUID4_PATTERN), "format": "uuid"}
 TYPE = {
-    "str": {"type": "string", "minLength": 1},
-    "num": {"type": "number"},
-    "num_or_null": {"type": ["number", "null"]},
-    "int": {"type": "integer"},
-    "time": {"type": "string", "format": "date-time", "description": "ISO-8601 with UTC offset"},
+    "str": {"type": "string", "pattern": r"\S"},
+    "num": {"type": "number", "minimum": 0},
+    "num_or_null": {"type": ["number", "null"], "minimum": 0},
+    "int": {"type": "integer", "minimum": 0},
+    "time": {**pattern(K.TIME_PATTERN), "format": "date-time"},
     "Point": {"$ref": "#/$defs/Point"},
     "LineString": {"$ref": "#/$defs/LineString"},
-    "str[]": {"type": "array", "items": {"type": "string"}},
+    "str[]": {"type": "array", "items": {"type": "string", "pattern": r"\S"}},
     "Stop[]": {"type": "array", "items": {"$ref": "#/$defs/Stop"}},
     "Hydrant[]": {"type": "array", "items": {"$ref": "#/$defs/Hydrant"}},
 }
+
+
+def obj(required, optional=()):
+    return {"type": "object", "required": list(required), "properties": {**required, **dict(optional)},
+            "additionalProperties": False}
+
+
 DEFS = {
-    "Point": {"type": "object", "required": ["lat", "lon"],
-              "properties": {"lat": {"type": "number", "minimum": -90, "maximum": 90},
-                             "lon": {"type": "number", "minimum": -180, "maximum": 180}}},
-    "LineString": {"type": "object", "required": ["type", "coordinates"],
-                   "properties": {"type": {"const": "LineString"},
-                                  "coordinates": {"type": "array", "minItems": 2,
-                                                  "items": {"type": "array", "minItems": 2, "maxItems": 2,
-                                                            "items": {"type": "number"}}}}},
-    "Stop": {"type": "object", "required": ["stop_id", "lat", "lon"],
-             "properties": {"stop_id": {"type": "string"}, "lat": {"type": "number"}, "lon": {"type": "number"}}},
-    "Hydrant": {"type": "object", "required": [n for n, _ in K.HYDRANT_FIELDS],
-                "properties": {n: TYPE[t] if t != "Point" else {"$ref": "#/$defs/Point"} for n, t in K.HYDRANT_FIELDS},
-                "description": "Shape taken from the V3.0 reference example for water.hydrant.assess"},
+    "Point": obj({"lat": LAT, "lon": LON}),
+    "Stop": obj({"stop_id": TYPE["str"], "lat": LAT, "lon": LON}),
+    "LineString": obj({"type": {"const": "LineString"},
+                       "coordinates": {"type": "array", "minItems": 2, "items": {
+                           "type": "array", "minItems": 2, "prefixItems": [LON, LAT], "items": False}}}),
+    "Hydrant": obj({name: TYPE[kind] for name, kind in K.HYDRANT_FIELDS}),
 }
 
 
-def obj(req, opt, extra_props=None):
-    props = {n: TYPE[t] for n, t in req + opt}
-    if extra_props:
-        props = {**extra_props, **props}
-    return {"type": "object", "required": [n for n, _ in req] + list((extra_props or {}).keys()), "properties": props}
+def field_schemas(key, group):
+    return {name: {**TYPE[kind], **({"enum": sorted(K.ENUMS[name])} if name in K.ENUMS else {})}
+            for name, kind in K.fields(key, group)}
+
+
+def envelope_schema():
+    properties = {
+        "schema_version": {"const": "3.0"}, "message_id": UUID4, "correlation_id": UUID4,
+        "message_type": {"enum": sorted(K.MESSAGE_TYPES)}, "source_module": TYPE["str"],
+        "source_agent_id": {"enum": sorted(K.WIRE_TO_SHORT)}, "target_module": TYPE["str"],
+        "timestamp": TYPE["time"], "simulated": {"const": True}, "payload": {"type": "object"},
+        "scenario_id": pattern(K.SCENARIO_PATTERN), "relationship_id": pattern(K.RELATIONSHIP_PATTERN),
+        "incident_id": pattern(K.HUB_INCIDENT_PATTERN), "task_id": UUID4, "location": TYPE["Point"],
+        "event_type": {"enum": sorted({link.key for link in K.LINKS if link.kind == "event"})},
+        "priority": {"enum": ["P1", "P2", "P3", "P4"]}, "status": TYPE["str"],
+    }
+    status_types = {"task_ack": K.ACK_STATUSES, "task_status": K.RESULT_STATUSES,
+                    "agent_activity": K.ACTIVITY_STATUSES}
+    payloads = {link.key: {"$ref": f"./{link.key}.schema.json"} for link in K.LINKS}
+    return {
+        "title": "V3.0 Water envelope",
+        **obj({f: properties[f] for f in K.ENVELOPE_REQUIRED},
+              {f: properties[f] for f in sorted(K.ENVELOPE_OPTIONAL)}),
+        "$defs": {"Point": DEFS["Point"]},
+        "allOf": [
+            {"if": {"properties": {"message_type": {"enum": ["task_request", "task_ack", "task_status"]}}},
+             "then": {"required": ["task_id", "relationship_id"],
+                      "properties": {"payload": {"required": ["task_type"]}}},
+             "else": {"properties": {"task_id": False, "priority": False}}},
+            {"if": {"properties": {"message_type": {"const": "event"}}},
+             "then": {"required": ["event_type"]}, "else": {"properties": {"event_type": False}}},
+            {"if": {"properties": {"message_type": {"enum": ["event", "task_request"]}}},
+             "then": {"properties": {"status": False}}},
+            {"if": {"properties": {"target_module": {"const": "platform"}}},
+             "then": {"properties": {"relationship_id": False}}, "else": {"required": ["relationship_id"]}},
+            {"if": {"required": ["event_type"], "properties": {"event_type": {"enum": sorted(K.GEOGRAPHIC_EVENTS)}}},
+             "then": {"required": ["location"]}},
+            {"if": {"required": ["event_type"], "properties": {"event_type": {"enum": sorted(K.INCIDENT_ALERTS)}}},
+             "then": {"required": ["incident_id"]}},
+            *[{"if": {"properties": {"message_type": {"const": kind}}},
+               "then": {"required": ["status"], "properties": {"status": {"enum": sorted(statuses)}}}}
+              for kind, statuses in status_types.items()],
+            *[{"if": {"required": ["event_type"], "properties": {"event_type": {"const": key}}},
+               "then": {"properties": {"payload": payloads[key]}}}
+              for key in sorted({link.key for link in K.LINKS if link.kind == "event"})],
+        ],
+    }
+
+
+def write_schemas(out):
+    out.mkdir(parents=True, exist_ok=True)
+
+    def write(key, schema):
+        document = {"$schema": "https://json-schema.org/draft/2020-12/schema",
+                    "$id": f"water/{key}.schema.json", **schema}
+        (out / f"{key}.schema.json").write_text(json.dumps(document, indent=2) + "\n", encoding="utf-8")
+
+    keys = sorted({link.key for link in K.LINKS})
+    for key in keys:
+        spec = K.contract(key)
+        required, optional, result, result_opt = (
+            field_schemas(key, group) for group in ("required", "optional", "result_required", "result_optional")
+        )
+        used_defs = {kind.rstrip("[]") for group in ("required", "optional", "result_required", "result_optional")
+                     for _, kind in K.fields(key, group)}
+        if used_defs & {"Hydrant"}:
+            used_defs.add("Point")
+        schema = {"title": key, "$defs": {name: DEFS[name] for name in sorted(used_defs & DEFS.keys())}}
+        if spec["kind"] == "task":
+            tt = {"task_type": {"const": key}}
+            schema["oneOf"] = [
+                {"title": "Task request payload", **obj({**tt, **required}, optional)},
+                {"title": "Completed task payload", **obj({**tt, **result}, result_opt)},
+                {"title": "Accepted acknowledgement or progress payload", **obj(tt)},
+                {"title": "Rejected acknowledgement or failure payload",
+                 **obj({**tt, "reason_code": {"enum": sorted(K.REASON_CODES)}})},
+            ]
+            if key == "transportation.route.plan":
+                schema["oneOf"][0].update({
+                    "if": {"properties": {"mode": {"const": "collection"}}},
+                    "then": {"required": ["stops", "vehicle_capacity_kg"],
+                             "properties": {"stops": {"minItems": 1}}},
+                })
+        else:
+            schema.update(obj(required, optional))
+        if key == "water.quality.alert":
+            schema["allOf"] = [
+                {"if": {"properties": {"parameter": {"const": parameter}}},
+                 "then": {"properties": {"unit": {"const": unit}}}}
+                for parameter, unit in K.QUALITY_UNITS.items()]
+        write(key, schema)
+    write("envelope", envelope_schema())
+    return len(keys) + 1
 
 
 def main():
-    out = ROOT / "docs/schemas"
-    out.mkdir(parents=True, exist_ok=True)
-    seen = set()
-    for link in K.LINKS:
-        if link.key in seen:
-            continue
-        seen.add(link.key)
-        c = K.contract(link.key)
-        is_task = c["kind"] == "task"
-        tt = {"task_type": {"const": link.key}} if is_task else None
-        schema = {"$schema": "https://json-schema.org/draft/2020-12/schema", "$id": f"water/{link.key}.schema.json",
-                  "title": link.key, "description": f"{c['kind'].upper()} {c['sender']} -> {c['receiver']} "
-                  f"({link.relationship_id or 'platform'}). Source: V3.0 payload catalog (Shared Technical Reference §6).",
-                  "$defs": DEFS}
-        if is_task:
-            schema["oneOf"] = [
-                {"title": "task_request.payload", **obj(K.fields(link.key, "required"), K.fields(link.key, "optional"), tt)},
-                {"title": "task_status(completed).payload", **obj(K.fields(link.key, "result_required"),
-                                                                  K.fields(link.key, "result_optional"), tt)}]
-        else:
-            schema.update(obj(K.fields(link.key, "required"), K.fields(link.key, "optional")))
-        (out / f"{link.key}.schema.json").write_text(json.dumps(schema, indent=2))
-    envelope = {"$schema": "https://json-schema.org/draft/2020-12/schema", "$id": "water/envelope.schema.json",
-                "title": "V3.0 message envelope (as used in the reference examples)",
-                "type": "object", "required": K.ENVELOPE_REQUIRED,
-                "properties": {"schema_version": {"const": "3.0"}, "message_id": {"type": "string", "format": "uuid"},
-                               "message_type": {"enum": sorted(K.MESSAGE_TYPES)}, "source_module": {"type": "string"},
-                               "source_agent_id": {"type": "string"}, "target_module": {"type": "string"},
-                               "correlation_id": {"type": "string", "format": "uuid"},
-                               "timestamp": {"type": "string", "format": "date-time"}, "simulated": {"const": True},
-                               "scenario_id": {"type": "string"}, "payload": {"type": "object"},
-                               "relationship_id": {"type": "string"}, "event_type": {"type": "string"},
-                               "task_id": {"type": "string", "format": "uuid"},
-                               "status": {"enum": sorted(K.ACK_STATUSES | K.RESULT_STATUSES | K.ACTIVITY_STATUSES)},
-                               "incident_id": {"type": "string"}, "location": {"$ref": "#/$defs/Point"}},
-                "$defs": {"Point": DEFS["Point"]}}
-    (out / "envelope.schema.json").write_text(json.dumps(envelope, indent=2))
-
+    schema_count = write_schemas(ROOT / "docs/schemas")
     svc = WaterService(db_path=":memory:", mode="mock")
     results = []
     ex_dir = ROOT / "docs/examples"
@@ -112,7 +172,7 @@ def main():
     ev = ROOT / "evidence"
     ev.mkdir(exist_ok=True)
     (ev / "scenario_results.json").write_text(json.dumps(results, indent=2, ensure_ascii=False))
-    print(f"schemas: {len(seen) + 1}, scenario runs: {len(results)}, all passed: {all(r['passed'] for r in results)}")
+    print(f"schemas: {schema_count}, scenario runs: {len(results)}, all passed: {all(r['passed'] for r in results)}")
 
 
 if __name__ == "__main__":

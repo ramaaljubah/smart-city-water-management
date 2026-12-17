@@ -40,8 +40,9 @@ class Settings:
     hub_url: str = os.environ.get("HUB_URL", "")
     hub_api_key: str = os.environ.get("HUB_API_KEY", "")
     hub_poll_seconds: float = float(os.environ.get("HUB_POLL_SECONDS", "2"))
-    # Keys accepted on this module's inbound webhook (POST /v1/events)
+    # The legacy receiver and the optional V3.0 webhook have separate scopes.
     inbound_api_keys: list[str] = field(default_factory=lambda: _list("INBOUND_API_KEYS", "dev-water-key"))
+    hub_webhook_api_key: str = os.environ.get("HUB_WEBHOOK_API_KEY", "")
     tz_offset: str = os.environ.get("CITY_TZ_OFFSET", "+02:00")
     freshness_seconds: int = int(os.environ.get("FRESHNESS_SECONDS", "600"))
     task_timeout_seconds: int = int(os.environ.get("TASK_TIMEOUT_SECONDS", "120"))

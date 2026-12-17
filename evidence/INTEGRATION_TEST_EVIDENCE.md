@@ -1,33 +1,48 @@
-# Integration test evidence – Task 1
+﻿# Final integration verification
 
-**Type of evidence: LOCAL MOCK.** Partner sides (T2, T5, E1, E5, A4, ED1, C1, C3, B2) are in-process mocks
-implementing the V3.0 contracts. These results show Water's side of each contract works; they are not joint
-tests with partner teams.
+The Windows UTF-8 suite ran in mock mode with isolated SQLite. **361 passed, 0 failed, 0 skipped.**
+The run emitted one AnyIO pytest compatibility deprecation warning.
+See the [sanitized JUnit report](pytest_report.xml) and [passed-test list](pytest_passed_tests.txt).
 
-| File | Content |
-|---|---|
-| `scenario_results.json` | 7 scenarios × (positive, negative) with every acceptance check |
-| `../docs/examples/SCN-*.json` | Every envelope exchanged in each run (request, ACK, result, events, hand-offs) |
-| [`pytest_report.xml`](pytest_report.xml), [`pytest_passed_tests.txt`](pytest_passed_tests.txt) | Current submission suite with 170 passing tests (JUnit XML and list) |
-| `screenshots/` | Dashboard, map, agents, integrations, citizen portal, simulation, message log, mobile |
+## Management acceptance
 
-The [available route](management/scenario_success_result.json) and [unavailable route](management/scenario_unavailable_result.json)
-Management case captures include the API checks, agent activity, Transportation responses, and final states.
-The current suite also verifies that an expired closure can reopen the road while a pending repair and its incident stay open.
+| Case | Observed result | Evidence |
+|---|---|---|
+| Available route | 14/14. Route ROUTE-MOCK-002, 235 seconds, crew dispatched, repair completed, road reopened at v3. | [API capture](management/scenario_success_result.json) · [Screenshot](screenshots/scenario-playback-success.png) |
+| Unavailable route | 11/11. NO_ROUTE, dispatch held, no repair completion, and road closed at v2. | [API capture](management/scenario_unavailable_result.json) · [Screenshot](screenshots/scenario-playback-unavailable.png) |
 
-## Coverage per link
+Fresh Chrome runs verified JSON Playback and Manual Entry equivalence in both case orders, recovery after malformed
+or incomplete JSON, and the six participating external partners at desktop and mobile widths. A repair-completion
+attempt while dispatch was held returned HTTP 409 and preserved the hold.
 
-| R ID | Positive (local mock) | Negative (local mock) | Joint test |
-|---|---|---|---|
-| R03 | closure approved v2 → route avoiding SEG-DEMO-01 → reopen v3 | closure rejected `APPROVAL_REQUIRED` → no route; `NO_ROUTE`; stale road version ignored; closure timeout; expiry → reopen | pending |
-| R22 | availability 20 → 8 m³; assess 12 → 8 | unsafe → null/unsafe; expired → `STALE_DATA` | pending |
-| R14 | 12 vs 15 kW available → plan | 20 kW insufficient → HOLD; expired E1 → HOLD; unknown → HOLD; stale result → HOLD | pending |
-| R19 | zone aggregate with provenance consumed | missing provenance → not published | pending |
-| R20 | leak + quality alert to C1; hydrants HYD-DEMO-01/02 fresh | stale hydrants → `STALE_DATA`; none in radius → `[]`; bad radius → `INVALID_INPUT` | pending |
-| R21 | REPORT-DEMO-01 verified `OK` | `FIX-MAP-01` → `INVALID_INPUT`; duplicate → 409 | pending |
-| R09 | — | asserted: no message ever targets `healthcare` | n/a |
+## Built-in scenarios
 
-Generic adapter tests: 401 missing key, 400 invalid envelope, 422 missing/wrong-type field (+ rejected ACK),
-409 duplicate message / reused task_id / result-before-ACK, 403 wrong sender / wrong R ID / module mismatch /
-spoofed water agent / not addressed to water / disabled link / inbound use of an outbound-only contract,
-422 stale event, timeout sweep, Hub transport against a fake hub.
+All 14 variants passed. The [recorded checks](scenario_results.json) come from fresh local mock executions.
+The examples under `docs/examples/` remain reference traces.
+
+| Scenario | Positive | Negative |
+|---|---:|---:|
+| SCN-water-road-01 | 14/14 | 7/7 |
+| SCN-irrigation | 5/5 | 4/4 |
+| SCN-building-fire | 5/5 | 3/3 |
+| SCN-water-quality | 6/6 | 3/3 |
+| SCN-drain-report | 4/4 | 3/3 |
+| SCN-pump-capacity | 4/4 | 5/5 |
+| SCN-city-learning | 3/3 | 1/1 |
+
+## Integration and recovery checks
+
+- **R03 and W4.** A delayed closure at v2 and reopening at v3 in one Fake Hub batch leave the road open at v3,
+  without dispatch or repair completion. Coverage also includes reverse order, duplicates, future effective times,
+  interrupted batch recovery, closure expiry, and the normal closed-road dispatch path.
+- **Hub and tasks.** Fake Hub tests cover registration, authoritative incident IDs, persistent cursors,
+  scoped webhooks, ACK versus completion, timeout, retry, replay, and recovery.
+- **Events and Agent Activity.** SQLite preserves event IDs and retries transient delivery failures. Five startup
+  records and receiving-side activity are covered, including deduplication and restart.
+- **Hydrants, provenance, and unavailable data.** Tests cover dedicated C3 fixtures and stale pressure, observed
+  and forecast R19 summaries, withholding mixed or missing provenance, and zero/null/stale behavior in R14 and R22.
+  R21 checks report evidence without inferring contamination. R09 remains indirect through Emergency.
+
+Local mock runs exercise simulated sector behavior. Fake Hub tests exercise controlled HTTP and recovery.
+Live partner acceptance still needs the Management Hub URL, scoped keys, enabled relationships, shared GIS and
+fixture identifiers, and joint execution evidence. [Contribution record](management/contributions.md)

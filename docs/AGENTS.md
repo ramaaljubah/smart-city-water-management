@@ -29,6 +29,18 @@ Each hand-off is published as an `agent_activity` envelope (`payload.action = lo
 * On verification: incident record (`POST /v1/incidents`), `water.leak.detected` (platform),
   `water.incident.verified` → C1 (R20), hand-offs to W4 and W3.
 * `water.hydrant.assess` provider: dedicated hydrant fixtures only, within `radius_m`, fresh hydrant-sensor pressure.
+  The shared `FIX-HYDRANT-01` fixture is `HYD-DEMO-01` at latitude 31.53 and longitude 35.10 with 200 kPa.
+  Other synthetic hydrants in the map are local display fixtures. The fixture clock supplies observation and
+  validity timestamps. A restart preserves those timestamps. An assessment returns an empty list when no eligible
+  hydrant is in range, and `STALE_DATA` when eligible hydrants are nearby but none has usable fresh pressure.
+
+W2 tracks each reported quality parameter at its own observation time. Partial samples can raise an evidenced
+alert. A safe state or restoration requires fresh observations for all configured parameters. Historical merged
+snapshots remain in SQLite for review and do not count as independent measurements.
+
+W3 stores E1 supply by facility and optional asset. A pump plan requires fresh E1 evidence and corroborating E5
+capacity that both cover the request. R22 keeps zero allocations, and returns null when valid availability cannot
+be confirmed. Republishing availability preserves the original allocation's validity.
 * Answers W5's report verification requests (`verified` / `not_confirmed` / `unverified`).
 
 ## W2 – Water Quality (`water.water-quality`)

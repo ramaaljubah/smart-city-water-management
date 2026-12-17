@@ -4,8 +4,18 @@ from __future__ import annotations
 import json
 import sqlite3
 import threading
+from contextlib import contextmanager
 from pathlib import Path
 from typing import Any, Iterable
+
+ENERGY_STATUS = """
+CREATE TABLE IF NOT EXISTS energy_status (
+  facility_id TEXT NOT NULL, asset_id TEXT, supply_state TEXT, backup_state TEXT,
+  available_kw REAL, observed_at TEXT, valid_until TEXT, source_ref TEXT, message_id TEXT);
+"""
+ENERGY_SCOPE_INDEX = """
+CREATE UNIQUE INDEX IF NOT EXISTS ix_energy_scope ON energy_status(facility_id, COALESCE(asset_id, ''))
+"""
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS zones (
@@ -24,15 +34,16 @@ CREATE TABLE IF NOT EXISTS pumps (
 CREATE TABLE IF NOT EXISTS road_segments (
   segment_id TEXT PRIMARY KEY, geometry TEXT, state TEXT, road_state_version INTEGER,
   approval_ref TEXT, effective_from TEXT, effective_until TEXT);
+CREATE TABLE IF NOT EXISTS pending_road_states (
+  segment_id TEXT NOT NULL, road_state_version INTEGER NOT NULL, envelope TEXT NOT NULL,
+  PRIMARY KEY (segment_id, road_state_version));
 CREATE TABLE IF NOT EXISTS readings (
   id INTEGER PRIMARY KEY AUTOINCREMENT, kind TEXT, asset_id TEXT, zone_id TEXT,
-  values_json TEXT, observed_at TEXT, valid_until TEXT, source_ref TEXT);
+  values_json TEXT, observed_at TEXT, valid_until TEXT, source_ref TEXT,
+  independent_quality INTEGER NOT NULL DEFAULT 0);
 CREATE TABLE IF NOT EXISTS consumption (
   id INTEGER PRIMARY KEY AUTOINCREMENT, zone_id TEXT, volume_m3 REAL,
   window_start TEXT, window_end TEXT, source_ref TEXT, data_kind TEXT);
-CREATE TABLE IF NOT EXISTS energy_status (
-  facility_id TEXT PRIMARY KEY, asset_id TEXT, supply_state TEXT, backup_state TEXT,
-  available_kw REAL, observed_at TEXT, valid_until TEXT, source_ref TEXT, message_id TEXT);
 CREATE TABLE IF NOT EXISTS incidents (
   incident_id TEXT PRIMARY KEY, kind TEXT, asset_id TEXT, zone_id TEXT, severity TEXT,
   status TEXT, location TEXT, detected_by TEXT, correlation_id TEXT, detail TEXT,
@@ -59,7 +70,8 @@ CREATE TABLE IF NOT EXISTS tasks (
   created_at TEXT, updated_at TEXT);
 CREATE TABLE IF NOT EXISTS agent_activity (
   seq INTEGER PRIMARY KEY AUTOINCREMENT, agent_id TEXT, counterpart TEXT, action TEXT,
-  summary TEXT, status TEXT, correlation_id TEXT, incident_id TEXT, message_id TEXT, created_at TEXT);
+  summary TEXT, status TEXT, correlation_id TEXT, incident_id TEXT, message_id TEXT, created_at TEXT,
+  related_message_id TEXT, task_id TEXT);
 CREATE TABLE IF NOT EXISTS decisions (
   seq INTEGER PRIMARY KEY AUTOINCREMENT, agent_id TEXT, decision TEXT, reason TEXT,
   context TEXT, correlation_id TEXT, created_at TEXT);
@@ -72,6 +84,22 @@ CREATE TABLE IF NOT EXISTS service_notices (
 CREATE TABLE IF NOT EXISTS scenario_runs (
   run_id TEXT PRIMARY KEY, scenario_id TEXT, variant TEXT, passed INTEGER, checks TEXT,
   correlation_id TEXT, started_at TEXT, finished_at TEXT, mode TEXT);
+CREATE TABLE IF NOT EXISTS hub_poll_state (
+  hub_url TEXT PRIMARY KEY, cursor TEXT NOT NULL, protocol TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS hub_road_batch_pending (
+  hub_url TEXT PRIMARY KEY);
+CREATE TABLE IF NOT EXISTS hub_outbox (
+  seq INTEGER PRIMARY KEY AUTOINCREMENT, hub_url TEXT NOT NULL,
+  message_id TEXT NOT NULL UNIQUE, envelope TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS hub_delivery_attempts (
+  message_id TEXT PRIMARY KEY, attempts INTEGER NOT NULL, last_attempt_at TEXT,
+  next_attempt_at TEXT, http_status INTEGER, outcome TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS hub_event_outbox (
+  message_id TEXT PRIMARY KEY, hub_url TEXT NOT NULL, envelope TEXT NOT NULL,
+  status TEXT NOT NULL, attempts INTEGER NOT NULL DEFAULT 0, retry_slot INTEGER NOT NULL DEFAULT 0,
+  queued_at TEXT NOT NULL, last_attempt_at TEXT, next_attempt_at TEXT, accepted_at TEXT,
+  http_status INTEGER, last_failure_reason TEXT, last_failure_at TEXT);
+CREATE INDEX IF NOT EXISTS ix_hub_event_outbox_status ON hub_event_outbox(hub_url, status);
 """
 
 JSON_COLUMNS = {"polygon", "center", "geometry", "location", "values_json", "detail", "route", "timeline",
@@ -87,6 +115,30 @@ class Database:
         self.conn.row_factory = sqlite3.Row
         self.lock = threading.RLock()
         self.conn.executescript(SCHEMA)
+        with self.transaction():
+            if not any(row["name"] == "independent_quality" for row in self.conn.execute("PRAGMA table_info(readings)")):
+                # Older quality rows merged samples without recording individual observation times.
+                self.conn.execute("ALTER TABLE readings ADD COLUMN independent_quality INTEGER NOT NULL DEFAULT 0")
+            if any(row["pk"] for row in self.conn.execute("PRAGMA table_info(energy_status)")):
+                self.conn.execute("ALTER TABLE energy_status RENAME TO energy_status_legacy")
+                self.conn.execute(ENERGY_STATUS)
+                self.conn.execute("INSERT INTO energy_status SELECT * FROM energy_status_legacy WHERE facility_id IS NOT NULL")
+                self.conn.execute("DROP TABLE energy_status_legacy")
+            self.conn.execute(ENERGY_STATUS)
+            self.conn.execute(ENERGY_SCOPE_INDEX)
+            activity_columns = {row["name"] for row in self.conn.execute("PRAGMA table_info(agent_activity)")}
+            for field in ("related_message_id", "task_id"):
+                if field not in activity_columns:
+                    self.conn.execute(f"ALTER TABLE agent_activity ADD COLUMN {field} TEXT")
+            self.conn.execute("CREATE UNIQUE INDEX IF NOT EXISTS ix_activity_startup ON agent_activity(agent_id) "
+                              "WHERE action='startup'")
+            self.conn.execute("CREATE UNIQUE INDEX IF NOT EXISTS ix_activity_received "
+                              "ON agent_activity(agent_id, related_message_id, status) WHERE related_message_id IS NOT NULL")
+            # Older releases queued platform activity and some events in the reply outbox.
+            self.conn.execute("""INSERT OR IGNORE INTO hub_event_outbox (message_id, hub_url, envelope, status, queued_at)
+                SELECT message_id, hub_url, envelope, 'queued', json_extract(envelope, '$.timestamp')
+                FROM hub_outbox WHERE json_extract(envelope, '$.message_type') IN ('event', 'agent_activity')""")
+            self.conn.execute("DELETE FROM hub_outbox WHERE json_extract(envelope, '$.message_type') IN ('event', 'agent_activity')")
 
     def reset(self) -> None:
         with self.lock:
@@ -95,6 +147,20 @@ class Database:
                 self.conn.execute(f"DELETE FROM {t}")
             self.conn.execute("DELETE FROM sqlite_sequence") if "sqlite_sequence" in [
                 r[0] for r in self.conn.execute("SELECT name FROM sqlite_master")] else None
+
+    @contextmanager
+    def transaction(self):
+        with self.lock:
+            if self.conn.in_transaction:
+                yield
+                return
+            self.conn.execute("BEGIN IMMEDIATE")
+            try:
+                yield
+                self.conn.commit()
+            except BaseException:
+                self.conn.rollback()
+                raise
 
     @staticmethod
     def _enc(row: dict) -> dict:
@@ -140,3 +206,7 @@ class Database:
         with self.lock:
             r = self.conn.execute(sql, list(params)).fetchone()
             return r[0] if r else None
+
+    def delete_hub_outbox_entry(self, seq: int) -> None:
+        with self.lock:
+            self.conn.execute("DELETE FROM hub_outbox WHERE seq=?", (seq,))

@@ -1,6 +1,6 @@
 {
   "capture": {
-    "captured_at_utc": "2026-12-14T21:07:42+00:00",
+    "captured_at_utc": "2026-12-17T19:34:51.299Z",
     "input_file": "docs/scenario_cases/scenario_unavailable.json",
     "execution_endpoint": "POST /api/scenario-cases/run",
     "http_status": 200,
@@ -12,7 +12,7 @@
     ]
   },
   "execution_result": {
-    "run_id": "b173a2de-45f7-424a-96c5-775ad1fdfe5f",
+    "run_id": "a5e3200d-097a-45e7-81e2-af8e0a029db4",
     "scenario_id": "SCN-water-road-01",
     "variant": "route_unavailable",
     "passed": true,
@@ -20,7 +20,7 @@
       {
         "name": "W1 verified leak after 2 consecutive abnormal readings",
         "passed": true,
-        "detail": "{'asset_id': 'PIPE-DEMO-01', 'status': 'leak_verified', 'incident_id': 'INC-20261210-W001', 'correlation_id': '4be03e2c-d21f-4cdb-b173-f9239a837adb'}"
+        "detail": "{'asset_id': 'PIPE-DEMO-01', 'status': 'leak_verified', 'incident_id': 'INC-20261210-W001', 'correlation_id': '567fcbc9-1a52-4b96-bfc9-3b6fe2bd9495'}"
       },
       {
         "name": "water.leak.detected published to platform",
@@ -73,7 +73,7 @@
         "detail": ""
       }
     ],
-    "correlation_id": "112585e6-4388-40f5-95df-d2b50ae5eae9",
+    "correlation_id": "b28ae2f3-49cf-40b4-8f2b-7f16728e8995",
     "started_at": "2026-12-10T19:44:12+02:00",
     "finished_at": "2026-12-10T19:44:12+02:00",
     "mode": "mock",
@@ -81,6 +81,91 @@
     "messages": [
       {
         "seq": 1,
+        "direction": "out",
+        "channel": "internal",
+        "relationship_id": "",
+        "msg_key": "startup",
+        "message_type": "agent_activity",
+        "status": "idle",
+        "source_agent_id": "water.pressure-flow",
+        "target": "platform",
+        "accepted": 1,
+        "errors": [],
+        "at": "2026-12-10T19:44:12+02:00",
+        "summary": "Agent initialized locally",
+        "counterpart_agent_id": null,
+        "reason_code": null
+      },
+      {
+        "seq": 2,
+        "direction": "out",
+        "channel": "internal",
+        "relationship_id": "",
+        "msg_key": "startup",
+        "message_type": "agent_activity",
+        "status": "idle",
+        "source_agent_id": "water.water-quality",
+        "target": "platform",
+        "accepted": 1,
+        "errors": [],
+        "at": "2026-12-10T19:44:12+02:00",
+        "summary": "Agent initialized locally",
+        "counterpart_agent_id": null,
+        "reason_code": null
+      },
+      {
+        "seq": 3,
+        "direction": "out",
+        "channel": "internal",
+        "relationship_id": "",
+        "msg_key": "startup",
+        "message_type": "agent_activity",
+        "status": "idle",
+        "source_agent_id": "water.distribution-load",
+        "target": "platform",
+        "accepted": 1,
+        "errors": [],
+        "at": "2026-12-10T19:44:12+02:00",
+        "summary": "Agent initialized locally",
+        "counterpart_agent_id": null,
+        "reason_code": null
+      },
+      {
+        "seq": 4,
+        "direction": "out",
+        "channel": "internal",
+        "relationship_id": "",
+        "msg_key": "startup",
+        "message_type": "agent_activity",
+        "status": "idle",
+        "source_agent_id": "water.maintenance-dispatch",
+        "target": "platform",
+        "accepted": 1,
+        "errors": [],
+        "at": "2026-12-10T19:44:12+02:00",
+        "summary": "Agent initialized locally",
+        "counterpart_agent_id": null,
+        "reason_code": null
+      },
+      {
+        "seq": 5,
+        "direction": "out",
+        "channel": "internal",
+        "relationship_id": "",
+        "msg_key": "startup",
+        "message_type": "agent_activity",
+        "status": "idle",
+        "source_agent_id": "water.citizen-support",
+        "target": "platform",
+        "accepted": 1,
+        "errors": [],
+        "at": "2026-12-10T19:44:12+02:00",
+        "summary": "Agent initialized locally",
+        "counterpart_agent_id": null,
+        "reason_code": null
+      },
+      {
+        "seq": 6,
         "direction": "in",
         "channel": "external",
         "relationship_id": "R14",
@@ -97,7 +182,24 @@
         "reason_code": null
       },
       {
-        "seq": 2,
+        "seq": 7,
+        "direction": "out",
+        "channel": "internal",
+        "relationship_id": "",
+        "msg_key": "message_received",
+        "message_type": "agent_activity",
+        "status": "active",
+        "source_agent_id": "water.distribution-load",
+        "target": "platform",
+        "accepted": 1,
+        "errors": [],
+        "at": "2026-12-10T19:44:12+02:00",
+        "summary": "Handled event energy.supply.status",
+        "counterpart_agent_id": "energy.energy-monitoring",
+        "reason_code": null
+      },
+      {
+        "seq": 8,
         "direction": "out",
         "channel": "external",
         "relationship_id": "R22",
@@ -114,7 +216,7 @@
         "reason_code": null
       },
       {
-        "seq": 3,
+        "seq": 9,
         "direction": "out",
         "channel": "incident",
         "relationship_id": "",
@@ -131,7 +233,7 @@
         "reason_code": null
       },
       {
-        "seq": 4,
+        "seq": 10,
         "direction": "out",
         "channel": "platform",
         "relationship_id": "",
@@ -148,7 +250,7 @@
         "reason_code": null
       },
       {
-        "seq": 5,
+        "seq": 11,
         "direction": "out",
         "channel": "internal",
         "relationship_id": "",
@@ -165,7 +267,7 @@
         "reason_code": null
       },
       {
-        "seq": 6,
+        "seq": 12,
         "direction": "out",
         "channel": "external",
         "relationship_id": "R03",
@@ -182,7 +284,24 @@
         "reason_code": null
       },
       {
-        "seq": 7,
+        "seq": 13,
+        "direction": "out",
+        "channel": "internal",
+        "relationship_id": "",
+        "msg_key": "handoff_received",
+        "message_type": "agent_activity",
+        "status": "active",
+        "source_agent_id": "water.maintenance-dispatch",
+        "target": "platform",
+        "accepted": 1,
+        "errors": [],
+        "at": "2026-12-10T19:44:12+02:00",
+        "summary": "Handled agent_activity Leak verified - assess repair",
+        "counterpart_agent_id": "water.pressure-flow",
+        "reason_code": null
+      },
+      {
+        "seq": 14,
         "direction": "in",
         "channel": "external",
         "relationship_id": "R03",
@@ -199,7 +318,24 @@
         "reason_code": null
       },
       {
-        "seq": 8,
+        "seq": 15,
+        "direction": "out",
+        "channel": "internal",
+        "relationship_id": "",
+        "msg_key": "message_received",
+        "message_type": "agent_activity",
+        "status": "active",
+        "source_agent_id": "water.maintenance-dispatch",
+        "target": "platform",
+        "accepted": 1,
+        "errors": [],
+        "at": "2026-12-10T19:44:12+02:00",
+        "summary": "Handled task_ack transportation.road.closure.request",
+        "counterpart_agent_id": "transportation.road-status",
+        "reason_code": null
+      },
+      {
+        "seq": 16,
         "direction": "in",
         "channel": "external",
         "relationship_id": "R03",
@@ -216,7 +352,7 @@
         "reason_code": null
       },
       {
-        "seq": 9,
+        "seq": 17,
         "direction": "out",
         "channel": "external",
         "relationship_id": "R03",
@@ -233,7 +369,24 @@
         "reason_code": null
       },
       {
-        "seq": 10,
+        "seq": 18,
+        "direction": "out",
+        "channel": "internal",
+        "relationship_id": "",
+        "msg_key": "message_received",
+        "message_type": "agent_activity",
+        "status": "active",
+        "source_agent_id": "water.maintenance-dispatch",
+        "target": "platform",
+        "accepted": 1,
+        "errors": [],
+        "at": "2026-12-10T19:44:12+02:00",
+        "summary": "Handled task_status transportation.road.closure.request",
+        "counterpart_agent_id": "transportation.road-status",
+        "reason_code": null
+      },
+      {
+        "seq": 19,
         "direction": "in",
         "channel": "external",
         "relationship_id": "R03",
@@ -250,7 +403,24 @@
         "reason_code": null
       },
       {
-        "seq": 11,
+        "seq": 20,
+        "direction": "out",
+        "channel": "internal",
+        "relationship_id": "",
+        "msg_key": "message_received",
+        "message_type": "agent_activity",
+        "status": "active",
+        "source_agent_id": "water.maintenance-dispatch",
+        "target": "platform",
+        "accepted": 1,
+        "errors": [],
+        "at": "2026-12-10T19:44:12+02:00",
+        "summary": "Handled event transportation.road.closed",
+        "counterpart_agent_id": "transportation.road-status",
+        "reason_code": null
+      },
+      {
+        "seq": 21,
         "direction": "in",
         "channel": "external",
         "relationship_id": "R03",
@@ -267,7 +437,7 @@
         "reason_code": "NO_ROUTE"
       },
       {
-        "seq": 12,
+        "seq": 22,
         "direction": "out",
         "channel": "internal",
         "relationship_id": "",
@@ -284,7 +454,24 @@
         "reason_code": null
       },
       {
-        "seq": 13,
+        "seq": 23,
+        "direction": "out",
+        "channel": "internal",
+        "relationship_id": "",
+        "msg_key": "message_received",
+        "message_type": "agent_activity",
+        "status": "active",
+        "source_agent_id": "water.maintenance-dispatch",
+        "target": "platform",
+        "accepted": 1,
+        "errors": [],
+        "at": "2026-12-10T19:44:12+02:00",
+        "summary": "Handled task_ack transportation.route.plan",
+        "counterpart_agent_id": "transportation.transportation-coordination",
+        "reason_code": null
+      },
+      {
+        "seq": 24,
         "direction": "out",
         "channel": "internal",
         "relationship_id": "",
@@ -301,7 +488,7 @@
         "reason_code": null
       },
       {
-        "seq": 14,
+        "seq": 25,
         "direction": "out",
         "channel": "external",
         "relationship_id": "R22",
@@ -318,7 +505,7 @@
         "reason_code": null
       },
       {
-        "seq": 15,
+        "seq": 26,
         "direction": "out",
         "channel": "internal",
         "relationship_id": "",
@@ -335,7 +522,7 @@
         "reason_code": null
       },
       {
-        "seq": 16,
+        "seq": 27,
         "direction": "out",
         "channel": "external",
         "relationship_id": "R14",
@@ -352,7 +539,41 @@
         "reason_code": null
       },
       {
-        "seq": 17,
+        "seq": 28,
+        "direction": "out",
+        "channel": "internal",
+        "relationship_id": "",
+        "msg_key": "handoff_received",
+        "message_type": "agent_activity",
+        "status": "active",
+        "source_agent_id": "water.distribution-load",
+        "target": "platform",
+        "accepted": 1,
+        "errors": [],
+        "at": "2026-12-10T19:44:12+02:00",
+        "summary": "Handled agent_activity Leak verified - assess distribution",
+        "counterpart_agent_id": "water.pressure-flow",
+        "reason_code": null
+      },
+      {
+        "seq": 29,
+        "direction": "out",
+        "channel": "internal",
+        "relationship_id": "",
+        "msg_key": "handoff_received",
+        "message_type": "agent_activity",
+        "status": "active",
+        "source_agent_id": "water.citizen-support",
+        "target": "platform",
+        "accepted": 1,
+        "errors": [],
+        "at": "2026-12-10T19:44:12+02:00",
+        "summary": "Handled agent_activity Distribution status: supply interrupted in zone",
+        "counterpart_agent_id": "water.distribution-load",
+        "reason_code": null
+      },
+      {
+        "seq": 30,
         "direction": "in",
         "channel": "external",
         "relationship_id": "R14",
@@ -369,7 +590,24 @@
         "reason_code": null
       },
       {
-        "seq": 18,
+        "seq": 31,
+        "direction": "out",
+        "channel": "internal",
+        "relationship_id": "",
+        "msg_key": "message_received",
+        "message_type": "agent_activity",
+        "status": "active",
+        "source_agent_id": "water.distribution-load",
+        "target": "platform",
+        "accepted": 1,
+        "errors": [],
+        "at": "2026-12-10T19:44:12+02:00",
+        "summary": "Handled task_ack energy.capacity.assess",
+        "counterpart_agent_id": "energy.energy-optimization",
+        "reason_code": null
+      },
+      {
+        "seq": 32,
         "direction": "in",
         "channel": "external",
         "relationship_id": "R14",
@@ -386,7 +624,7 @@
         "reason_code": null
       },
       {
-        "seq": 19,
+        "seq": 33,
         "direction": "out",
         "channel": "internal",
         "relationship_id": "",
@@ -398,12 +636,12 @@
         "accepted": 1,
         "errors": [],
         "at": "2026-12-10T19:44:12+02:00",
-        "summary": "PLAN_REDISTRIBUTION: 12 kW <= 15.0 kW valid until 2026-12-10T19:54:12+02:00 (simulated plan only; no pump control, no reservation)",
+        "summary": "PLAN_REDISTRIBUTION: 12 kW <= 15 kW valid until 2026-12-10T19:54:12+02:00 (simulated plan only; no pump control, no reservation)",
         "counterpart_agent_id": null,
         "reason_code": null
       },
       {
-        "seq": 20,
+        "seq": 34,
         "direction": "out",
         "channel": "internal",
         "relationship_id": "",
@@ -420,7 +658,41 @@
         "reason_code": null
       },
       {
-        "seq": 21,
+        "seq": 35,
+        "direction": "out",
+        "channel": "internal",
+        "relationship_id": "",
+        "msg_key": "message_received",
+        "message_type": "agent_activity",
+        "status": "active",
+        "source_agent_id": "water.distribution-load",
+        "target": "platform",
+        "accepted": 1,
+        "errors": [],
+        "at": "2026-12-10T19:44:12+02:00",
+        "summary": "Handled task_status energy.capacity.assess",
+        "counterpart_agent_id": "energy.energy-optimization",
+        "reason_code": null
+      },
+      {
+        "seq": 36,
+        "direction": "out",
+        "channel": "internal",
+        "relationship_id": "",
+        "msg_key": "handoff_received",
+        "message_type": "agent_activity",
+        "status": "active",
+        "source_agent_id": "water.citizen-support",
+        "target": "platform",
+        "accepted": 1,
+        "errors": [],
+        "at": "2026-12-10T19:44:12+02:00",
+        "summary": "Handled agent_activity Distribution plan updated (simulated redistribution)",
+        "counterpart_agent_id": "water.distribution-load",
+        "reason_code": null
+      },
+      {
+        "seq": 37,
         "direction": "out",
         "channel": "external",
         "relationship_id": "R20",
@@ -451,7 +723,7 @@
       "effective_until": "2026-12-10T20:44:12+02:00",
       "route": null,
       "reason_code": "NO_ROUTE",
-      "correlation_id": "4be03e2c-d21f-4cdb-b173-f9239a837adb",
+      "correlation_id": "567fcbc9-1a52-4b96-bfc9-3b6fe2bd9495",
       "timeline": [
         {
           "at": "2026-12-10T19:44:12+02:00",
@@ -481,7 +753,7 @@
         {
           "at": "2026-12-10T19:44:12+02:00",
           "status": "route_requested",
-          "note": "T2 published road.closed v2"
+          "note": "T2 closure v2 confirmed"
         },
         {
           "at": "2026-12-10T19:44:12+02:00",
@@ -514,250 +786,1424 @@
     ],
     "explanation": "Transportation could not provide a valid repair route (NO_ROUTE). Crew dispatch is on hold."
   },
-  "agent_activity": {
-    "activity": [
+  "runtime": {
+    "/api/activity": {
+      "activity": [
+        {
+          "seq": 22,
+          "agent_id": "water.citizen-support",
+          "counterpart": "water.distribution-load",
+          "action": "handoff_received",
+          "summary": "Handled agent_activity Distribution plan updated (simulated redistribution)",
+          "status": "active",
+          "correlation_id": "567fcbc9-1a52-4b96-bfc9-3b6fe2bd9495",
+          "incident_id": "INC-20261210-W001",
+          "message_id": "1068b6ed-b5fd-40cd-af35-788a94d012cc",
+          "created_at": "2026-12-10T19:44:12+02:00",
+          "related_message_id": "61f574b3-9e3c-4cee-a503-9e5322436363",
+          "task_id": null
+        },
+        {
+          "seq": 21,
+          "agent_id": "water.distribution-load",
+          "counterpart": "energy.energy-optimization",
+          "action": "message_received",
+          "summary": "Handled task_status energy.capacity.assess",
+          "status": "active",
+          "correlation_id": "567fcbc9-1a52-4b96-bfc9-3b6fe2bd9495",
+          "incident_id": "INC-20261210-W001",
+          "message_id": "991eecd3-1c70-4285-a8a2-7574c7f8ac73",
+          "created_at": "2026-12-10T19:44:12+02:00",
+          "related_message_id": "9160b865-1772-4d18-a5be-9f22f6027ba9",
+          "task_id": "e5ef454b-92a5-4b36-afa6-5c271f193429"
+        },
+        {
+          "seq": 20,
+          "agent_id": "water.distribution-load",
+          "counterpart": "water.citizen-support",
+          "action": "local_handoff",
+          "summary": "Distribution plan updated (simulated redistribution)",
+          "status": "sending",
+          "correlation_id": "567fcbc9-1a52-4b96-bfc9-3b6fe2bd9495",
+          "incident_id": "INC-20261210-W001",
+          "message_id": "61f574b3-9e3c-4cee-a503-9e5322436363",
+          "created_at": "2026-12-10T19:44:12+02:00",
+          "related_message_id": null,
+          "task_id": null
+        },
+        {
+          "seq": 19,
+          "agent_id": "water.distribution-load",
+          "counterpart": null,
+          "action": "local_decision",
+          "summary": "PLAN_REDISTRIBUTION: 12 kW <= 15 kW valid until 2026-12-10T19:54:12+02:00 (simulated plan only; no pump control, no reservation)",
+          "status": "completed",
+          "correlation_id": "567fcbc9-1a52-4b96-bfc9-3b6fe2bd9495",
+          "incident_id": "INC-20261210-W001",
+          "message_id": "e4d1797f-07fb-483f-8899-266fc71e3789",
+          "created_at": "2026-12-10T19:44:12+02:00",
+          "related_message_id": null,
+          "task_id": null
+        },
+        {
+          "seq": 18,
+          "agent_id": "water.distribution-load",
+          "counterpart": "energy.energy-optimization",
+          "action": "message_received",
+          "summary": "Handled task_ack energy.capacity.assess",
+          "status": "active",
+          "correlation_id": "567fcbc9-1a52-4b96-bfc9-3b6fe2bd9495",
+          "incident_id": "INC-20261210-W001",
+          "message_id": "9db754ad-b07f-4fcd-ab22-82ce2cefa28b",
+          "created_at": "2026-12-10T19:44:12+02:00",
+          "related_message_id": "0985864e-c59c-4302-a079-cea75bf9046d",
+          "task_id": "e5ef454b-92a5-4b36-afa6-5c271f193429"
+        },
+        {
+          "seq": 17,
+          "agent_id": "water.citizen-support",
+          "counterpart": "water.distribution-load",
+          "action": "handoff_received",
+          "summary": "Handled agent_activity Distribution status: supply interrupted in zone",
+          "status": "active",
+          "correlation_id": "567fcbc9-1a52-4b96-bfc9-3b6fe2bd9495",
+          "incident_id": "INC-20261210-W001",
+          "message_id": "d6a7fd17-714f-4f9c-afbf-372b84d0ec35",
+          "created_at": "2026-12-10T19:44:12+02:00",
+          "related_message_id": "f46f89de-6f81-4fb6-b7cf-2302020ba3e2",
+          "task_id": null
+        },
+        {
+          "seq": 16,
+          "agent_id": "water.distribution-load",
+          "counterpart": "water.pressure-flow",
+          "action": "handoff_received",
+          "summary": "Handled agent_activity Leak verified - assess distribution",
+          "status": "active",
+          "correlation_id": "567fcbc9-1a52-4b96-bfc9-3b6fe2bd9495",
+          "incident_id": "INC-20261210-W001",
+          "message_id": "62f5a558-2cd7-4fe4-9c1b-fabdfe6bfaa0",
+          "created_at": "2026-12-10T19:44:12+02:00",
+          "related_message_id": "3e84167d-3672-4c91-8749-ba75be3b79cc",
+          "task_id": null
+        },
+        {
+          "seq": 15,
+          "agent_id": "water.distribution-load",
+          "counterpart": "water.citizen-support",
+          "action": "local_handoff",
+          "summary": "Distribution status: supply interrupted in zone",
+          "status": "sending",
+          "correlation_id": "567fcbc9-1a52-4b96-bfc9-3b6fe2bd9495",
+          "incident_id": "INC-20261210-W001",
+          "message_id": "f46f89de-6f81-4fb6-b7cf-2302020ba3e2",
+          "created_at": "2026-12-10T19:44:12+02:00",
+          "related_message_id": null,
+          "task_id": null
+        },
+        {
+          "seq": 14,
+          "agent_id": "water.pressure-flow",
+          "counterpart": "water.distribution-load",
+          "action": "local_handoff",
+          "summary": "Leak verified - assess distribution",
+          "status": "sending",
+          "correlation_id": "567fcbc9-1a52-4b96-bfc9-3b6fe2bd9495",
+          "incident_id": "INC-20261210-W001",
+          "message_id": "3e84167d-3672-4c91-8749-ba75be3b79cc",
+          "created_at": "2026-12-10T19:44:12+02:00",
+          "related_message_id": null,
+          "task_id": null
+        },
+        {
+          "seq": 13,
+          "agent_id": "water.maintenance-dispatch",
+          "counterpart": "transportation.transportation-coordination",
+          "action": "message_received",
+          "summary": "Handled task_ack transportation.route.plan",
+          "status": "active",
+          "correlation_id": "567fcbc9-1a52-4b96-bfc9-3b6fe2bd9495",
+          "incident_id": "INC-20261210-W001",
+          "message_id": "18f3cac2-45f9-4b4c-b72b-143cadf642a9",
+          "created_at": "2026-12-10T19:44:12+02:00",
+          "related_message_id": "e5d70bbf-9966-48e3-bc27-50b8de768ca1",
+          "task_id": "7081e0ba-432d-43e2-a1ba-06900fcda113"
+        },
+        {
+          "seq": 12,
+          "agent_id": "water.maintenance-dispatch",
+          "counterpart": null,
+          "action": "local_decision",
+          "summary": "HOLD: MR-20261210-001: no valid route (NO_ROUTE)",
+          "status": "waiting",
+          "correlation_id": "567fcbc9-1a52-4b96-bfc9-3b6fe2bd9495",
+          "incident_id": "INC-20261210-W001",
+          "message_id": "bc073005-f21e-49f1-be9f-1446521b67e2",
+          "created_at": "2026-12-10T19:44:12+02:00",
+          "related_message_id": null,
+          "task_id": null
+        },
+        {
+          "seq": 11,
+          "agent_id": "water.maintenance-dispatch",
+          "counterpart": "transportation.road-status",
+          "action": "message_received",
+          "summary": "Handled event transportation.road.closed",
+          "status": "active",
+          "correlation_id": "567fcbc9-1a52-4b96-bfc9-3b6fe2bd9495",
+          "incident_id": "INC-20261210-W001",
+          "message_id": "710e478c-4a8e-4bca-9c5e-ee667a0e4742",
+          "created_at": "2026-12-10T19:44:12+02:00",
+          "related_message_id": "5411836b-3632-49b0-90fc-555a82cc5ecd",
+          "task_id": null
+        },
+        {
+          "seq": 10,
+          "agent_id": "water.maintenance-dispatch",
+          "counterpart": "transportation.road-status",
+          "action": "message_received",
+          "summary": "Handled task_status transportation.road.closure.request",
+          "status": "active",
+          "correlation_id": "567fcbc9-1a52-4b96-bfc9-3b6fe2bd9495",
+          "incident_id": "INC-20261210-W001",
+          "message_id": "e570a220-4ab9-4870-9e73-8caa1499e2e2",
+          "created_at": "2026-12-10T19:44:12+02:00",
+          "related_message_id": "3c839551-db46-48b6-a6ec-dd57366de135",
+          "task_id": "6c8bef21-2c9f-4a9e-a6b5-376c485add70"
+        },
+        {
+          "seq": 9,
+          "agent_id": "water.maintenance-dispatch",
+          "counterpart": "transportation.road-status",
+          "action": "message_received",
+          "summary": "Handled task_ack transportation.road.closure.request",
+          "status": "active",
+          "correlation_id": "567fcbc9-1a52-4b96-bfc9-3b6fe2bd9495",
+          "incident_id": "INC-20261210-W001",
+          "message_id": "3560601f-c560-4bc0-9919-f3f4e11e46b6",
+          "created_at": "2026-12-10T19:44:12+02:00",
+          "related_message_id": "479862d7-53ad-4ca3-a329-9e696c4dc9fa",
+          "task_id": "6c8bef21-2c9f-4a9e-a6b5-376c485add70"
+        },
+        {
+          "seq": 8,
+          "agent_id": "water.maintenance-dispatch",
+          "counterpart": "water.pressure-flow",
+          "action": "handoff_received",
+          "summary": "Handled agent_activity Leak verified - assess repair",
+          "status": "active",
+          "correlation_id": "567fcbc9-1a52-4b96-bfc9-3b6fe2bd9495",
+          "incident_id": "INC-20261210-W001",
+          "message_id": "fcb1480d-ca64-4f0a-b5ce-a27293685cf9",
+          "created_at": "2026-12-10T19:44:12+02:00",
+          "related_message_id": "1719f769-a5e3-4396-af5f-d5387b6fefe7",
+          "task_id": null
+        },
+        {
+          "seq": 7,
+          "agent_id": "water.pressure-flow",
+          "counterpart": "water.maintenance-dispatch",
+          "action": "local_handoff",
+          "summary": "Leak verified - assess repair",
+          "status": "sending",
+          "correlation_id": "567fcbc9-1a52-4b96-bfc9-3b6fe2bd9495",
+          "incident_id": "INC-20261210-W001",
+          "message_id": "1719f769-a5e3-4396-af5f-d5387b6fefe7",
+          "created_at": "2026-12-10T19:44:12+02:00",
+          "related_message_id": null,
+          "task_id": null
+        },
+        {
+          "seq": 6,
+          "agent_id": "water.distribution-load",
+          "counterpart": "energy.energy-monitoring",
+          "action": "message_received",
+          "summary": "Handled event energy.supply.status",
+          "status": "active",
+          "correlation_id": "b28ae2f3-49cf-40b4-8f2b-7f16728e8995",
+          "incident_id": null,
+          "message_id": "17a753cc-51b1-4eb5-ac8e-9ad6fed1eafc",
+          "created_at": "2026-12-10T19:44:12+02:00",
+          "related_message_id": "1fc56275-b560-4a26-9c3f-4969d45c69c5",
+          "task_id": null
+        },
+        {
+          "seq": 5,
+          "agent_id": "water.citizen-support",
+          "counterpart": null,
+          "action": "startup",
+          "summary": "Agent initialized locally",
+          "status": "idle",
+          "correlation_id": "c01d886d-9a56-4dfc-bbcc-3a63a919b44d",
+          "incident_id": null,
+          "message_id": "ed2dc862-44ad-43ad-926a-4794089b3f26",
+          "created_at": "2026-12-10T19:44:12+02:00",
+          "related_message_id": null,
+          "task_id": null
+        },
+        {
+          "seq": 4,
+          "agent_id": "water.maintenance-dispatch",
+          "counterpart": null,
+          "action": "startup",
+          "summary": "Agent initialized locally",
+          "status": "idle",
+          "correlation_id": "ce9dc64e-0f78-42f0-846d-52a31bcca06c",
+          "incident_id": null,
+          "message_id": "d6014b61-1e76-43c6-938c-6c05c15cd7f6",
+          "created_at": "2026-12-10T19:44:12+02:00",
+          "related_message_id": null,
+          "task_id": null
+        },
+        {
+          "seq": 3,
+          "agent_id": "water.distribution-load",
+          "counterpart": null,
+          "action": "startup",
+          "summary": "Agent initialized locally",
+          "status": "idle",
+          "correlation_id": "800ee352-ff62-400c-9dfa-bd375fb97470",
+          "incident_id": null,
+          "message_id": "f2c50962-3fba-4fbe-b025-472053702f1f",
+          "created_at": "2026-12-10T19:44:12+02:00",
+          "related_message_id": null,
+          "task_id": null
+        },
+        {
+          "seq": 2,
+          "agent_id": "water.water-quality",
+          "counterpart": null,
+          "action": "startup",
+          "summary": "Agent initialized locally",
+          "status": "idle",
+          "correlation_id": "0f75eae7-892a-4300-aacf-218064281793",
+          "incident_id": null,
+          "message_id": "e80c55db-1abe-48dd-9919-95e311f815de",
+          "created_at": "2026-12-10T19:44:12+02:00",
+          "related_message_id": null,
+          "task_id": null
+        },
+        {
+          "seq": 1,
+          "agent_id": "water.pressure-flow",
+          "counterpart": null,
+          "action": "startup",
+          "summary": "Agent initialized locally",
+          "status": "idle",
+          "correlation_id": "71999a91-992b-4b6f-ac28-e81f24ed91a6",
+          "incident_id": null,
+          "message_id": "0fb7ebfe-15bb-476a-bd05-e77cb7f02310",
+          "created_at": "2026-12-10T19:44:12+02:00",
+          "related_message_id": null,
+          "task_id": null
+        }
+      ],
+      "decisions": [
+        {
+          "seq": 5,
+          "agent_id": "water.distribution-load",
+          "decision": "PLAN_REDISTRIBUTION",
+          "reason": "12 kW <= 15 kW valid until 2026-12-10T19:54:12+02:00 (simulated plan only; no pump control, no reservation)",
+          "context": {
+            "purpose": "leak redistribution",
+            "required_kw": 12,
+            "facility_id": "FAC-DEMO-03",
+            "zone_id": "ZONE-DEMO-01"
+          },
+          "correlation_id": "567fcbc9-1a52-4b96-bfc9-3b6fe2bd9495",
+          "created_at": "2026-12-10T19:44:12+02:00"
+        },
+        {
+          "seq": 4,
+          "agent_id": "water.maintenance-dispatch",
+          "decision": "HOLD",
+          "reason": "MR-20261210-001: no valid route (NO_ROUTE)",
+          "context": {},
+          "correlation_id": "567fcbc9-1a52-4b96-bfc9-3b6fe2bd9495",
+          "created_at": "2026-12-10T19:44:12+02:00"
+        },
+        {
+          "seq": 3,
+          "agent_id": "water.maintenance-dispatch",
+          "decision": "REPAIR_REQUIRED",
+          "reason": "MR-20261210-001: PIPE-DEMO-01 (major)",
+          "context": {},
+          "correlation_id": "567fcbc9-1a52-4b96-bfc9-3b6fe2bd9495",
+          "created_at": "2026-12-10T19:44:12+02:00"
+        },
+        {
+          "seq": 2,
+          "agent_id": "water.pressure-flow",
+          "decision": "LEAK_VERIFIED",
+          "reason": "PIPE-DEMO-01 leak_signature (195.0 kPa, 19.0 L/s)",
+          "context": {},
+          "correlation_id": "567fcbc9-1a52-4b96-bfc9-3b6fe2bd9495",
+          "created_at": "2026-12-10T19:44:12+02:00"
+        },
+        {
+          "seq": 1,
+          "agent_id": "water.pressure-flow",
+          "decision": "SUSPECTED",
+          "reason": "PIPE-DEMO-01: leak_signature, awaiting confirming reading",
+          "context": {},
+          "correlation_id": null,
+          "created_at": "2026-12-10T19:44:12+02:00"
+        }
+      ]
+    },
+    "/api/messages?channel=external&limit=200": [
+      {
+        "seq": 37,
+        "message_id": "3ac76d86-4c07-45b8-b61c-ed1e8286a69c",
+        "direction": "out",
+        "channel": "external",
+        "relationship_id": "R20",
+        "msg_key": "water.incident.verified",
+        "message_type": "event",
+        "status": null,
+        "source_agent_id": "water.pressure-flow",
+        "target": "emergency",
+        "correlation_id": "567fcbc9-1a52-4b96-bfc9-3b6fe2bd9495",
+        "task_id": null,
+        "incident_id": "INC-20261210-W001",
+        "origin": "water",
+        "accepted": 1,
+        "errors": [],
+        "envelope": {
+          "schema_version": "3.0",
+          "message_id": "3ac76d86-4c07-45b8-b61c-ed1e8286a69c",
+          "message_type": "event",
+          "source_module": "water",
+          "source_agent_id": "water.pressure-flow",
+          "target_module": "emergency",
+          "correlation_id": "567fcbc9-1a52-4b96-bfc9-3b6fe2bd9495",
+          "timestamp": "2026-12-10T19:44:12+02:00",
+          "simulated": true,
+          "scenario_id": "SCN-water-road-01",
+          "payload": {
+            "asset_id": "PIPE-DEMO-01",
+            "zone_id": "ZONE-DEMO-01",
+            "category": "leak",
+            "observed_at": "2026-12-10T19:44:12+02:00",
+            "severity": "major",
+            "source_ref": "FIX-WATER-01"
+          },
+          "relationship_id": "R20",
+          "event_type": "water.incident.verified",
+          "incident_id": "INC-20261210-W001",
+          "location": {
+            "lat": 31.5302,
+            "lon": 35.1
+          }
+        },
+        "created_at": "2026-12-10T19:44:12+02:00"
+      },
+      {
+        "seq": 32,
+        "message_id": "9160b865-1772-4d18-a5be-9f22f6027ba9",
+        "direction": "in",
+        "channel": "external",
+        "relationship_id": "R14",
+        "msg_key": "energy.capacity.assess",
+        "message_type": "task_status",
+        "status": "completed",
+        "source_agent_id": "energy.energy-optimization",
+        "target": "water",
+        "correlation_id": "567fcbc9-1a52-4b96-bfc9-3b6fe2bd9495",
+        "task_id": "e5ef454b-92a5-4b36-afa6-5c271f193429",
+        "incident_id": "INC-20261210-W001",
+        "origin": "local-mock",
+        "accepted": 1,
+        "errors": [],
+        "envelope": {
+          "schema_version": "3.0",
+          "message_id": "9160b865-1772-4d18-a5be-9f22f6027ba9",
+          "message_type": "task_status",
+          "source_module": "energy",
+          "source_agent_id": "energy.energy-optimization",
+          "target_module": "water",
+          "correlation_id": "567fcbc9-1a52-4b96-bfc9-3b6fe2bd9495",
+          "timestamp": "2026-12-10T19:44:12+02:00",
+          "simulated": true,
+          "scenario_id": "SCN-water-road-01",
+          "payload": {
+            "task_type": "energy.capacity.assess",
+            "capacity_state": "available",
+            "available_kw": 15,
+            "valid_until": "2026-12-10T19:54:12+02:00",
+            "source_ref": "FIX-POWER-03"
+          },
+          "relationship_id": "R14",
+          "task_id": "e5ef454b-92a5-4b36-afa6-5c271f193429",
+          "status": "completed",
+          "incident_id": "INC-20261210-W001"
+        },
+        "created_at": "2026-12-10T19:44:12+02:00"
+      },
+      {
+        "seq": 30,
+        "message_id": "0985864e-c59c-4302-a079-cea75bf9046d",
+        "direction": "in",
+        "channel": "external",
+        "relationship_id": "R14",
+        "msg_key": "energy.capacity.assess",
+        "message_type": "task_ack",
+        "status": "accepted",
+        "source_agent_id": "energy.energy-optimization",
+        "target": "water",
+        "correlation_id": "567fcbc9-1a52-4b96-bfc9-3b6fe2bd9495",
+        "task_id": "e5ef454b-92a5-4b36-afa6-5c271f193429",
+        "incident_id": "INC-20261210-W001",
+        "origin": "local-mock",
+        "accepted": 1,
+        "errors": [],
+        "envelope": {
+          "schema_version": "3.0",
+          "message_id": "0985864e-c59c-4302-a079-cea75bf9046d",
+          "message_type": "task_ack",
+          "source_module": "energy",
+          "source_agent_id": "energy.energy-optimization",
+          "target_module": "water",
+          "correlation_id": "567fcbc9-1a52-4b96-bfc9-3b6fe2bd9495",
+          "timestamp": "2026-12-10T19:44:12+02:00",
+          "simulated": true,
+          "scenario_id": "SCN-water-road-01",
+          "payload": {
+            "task_type": "energy.capacity.assess"
+          },
+          "relationship_id": "R14",
+          "task_id": "e5ef454b-92a5-4b36-afa6-5c271f193429",
+          "status": "accepted",
+          "incident_id": "INC-20261210-W001"
+        },
+        "created_at": "2026-12-10T19:44:12+02:00"
+      },
+      {
+        "seq": 27,
+        "message_id": "5d92941e-465a-4212-996e-807b4c340c2f",
+        "direction": "out",
+        "channel": "external",
+        "relationship_id": "R14",
+        "msg_key": "energy.capacity.assess",
+        "message_type": "task_request",
+        "status": null,
+        "source_agent_id": "water.distribution-load",
+        "target": "energy",
+        "correlation_id": "567fcbc9-1a52-4b96-bfc9-3b6fe2bd9495",
+        "task_id": "e5ef454b-92a5-4b36-afa6-5c271f193429",
+        "incident_id": "INC-20261210-W001",
+        "origin": "water",
+        "accepted": 1,
+        "errors": [],
+        "envelope": {
+          "schema_version": "3.0",
+          "message_id": "5d92941e-465a-4212-996e-807b4c340c2f",
+          "message_type": "task_request",
+          "source_module": "water",
+          "source_agent_id": "water.distribution-load",
+          "target_module": "energy",
+          "correlation_id": "567fcbc9-1a52-4b96-bfc9-3b6fe2bd9495",
+          "timestamp": "2026-12-10T19:44:12+02:00",
+          "simulated": true,
+          "scenario_id": "SCN-water-road-01",
+          "payload": {
+            "facility_id": "FAC-DEMO-03",
+            "asset_id": "PUMP-DEMO-01",
+            "required_kw": 12,
+            "window_start": "2026-12-10T19:44:12+02:00",
+            "window_end": "2026-12-10T20:36:12+02:00",
+            "task_type": "energy.capacity.assess"
+          },
+          "relationship_id": "R14",
+          "task_id": "e5ef454b-92a5-4b36-afa6-5c271f193429",
+          "incident_id": "INC-20261210-W001"
+        },
+        "created_at": "2026-12-10T19:44:12+02:00"
+      },
+      {
+        "seq": 25,
+        "message_id": "256987d2-e19a-471c-8286-e40029bacfb8",
+        "direction": "out",
+        "channel": "external",
+        "relationship_id": "R22",
+        "msg_key": "water.irrigation.availability",
+        "message_type": "event",
+        "status": null,
+        "source_agent_id": "water.distribution-load",
+        "target": "agriculture",
+        "correlation_id": "567fcbc9-1a52-4b96-bfc9-3b6fe2bd9495",
+        "task_id": null,
+        "incident_id": "INC-20261210-W001",
+        "origin": "water",
+        "accepted": 1,
+        "errors": [],
+        "envelope": {
+          "schema_version": "3.0",
+          "message_id": "256987d2-e19a-471c-8286-e40029bacfb8",
+          "message_type": "event",
+          "source_module": "water",
+          "source_agent_id": "water.distribution-load",
+          "target_module": "agriculture",
+          "correlation_id": "567fcbc9-1a52-4b96-bfc9-3b6fe2bd9495",
+          "timestamp": "2026-12-10T19:44:12+02:00",
+          "simulated": true,
+          "scenario_id": "SCN-water-road-01",
+          "payload": {
+            "zone_id": "ZONE-DEMO-01",
+            "available_m3": 8,
+            "window_start": "2026-12-10T19:44:12+02:00",
+            "window_end": "2026-12-10T20:36:12+02:00",
+            "quality_state": "safe",
+            "observed_at": "2026-12-10T19:44:12+02:00",
+            "valid_until": "2026-12-10T19:54:12+02:00"
+          },
+          "relationship_id": "R22",
+          "event_type": "water.irrigation.availability",
+          "incident_id": "INC-20261210-W001"
+        },
+        "created_at": "2026-12-10T19:44:12+02:00"
+      },
+      {
+        "seq": 21,
+        "message_id": "e5d70bbf-9966-48e3-bc27-50b8de768ca1",
+        "direction": "in",
+        "channel": "external",
+        "relationship_id": "R03",
+        "msg_key": "transportation.route.plan",
+        "message_type": "task_ack",
+        "status": "rejected",
+        "source_agent_id": "transportation.transportation-coordination",
+        "target": "water",
+        "correlation_id": "567fcbc9-1a52-4b96-bfc9-3b6fe2bd9495",
+        "task_id": "7081e0ba-432d-43e2-a1ba-06900fcda113",
+        "incident_id": "INC-20261210-W001",
+        "origin": "local-mock",
+        "accepted": 1,
+        "errors": [],
+        "envelope": {
+          "schema_version": "3.0",
+          "message_id": "e5d70bbf-9966-48e3-bc27-50b8de768ca1",
+          "message_type": "task_ack",
+          "source_module": "transportation",
+          "source_agent_id": "transportation.transportation-coordination",
+          "target_module": "water",
+          "correlation_id": "567fcbc9-1a52-4b96-bfc9-3b6fe2bd9495",
+          "timestamp": "2026-12-10T19:44:12+02:00",
+          "simulated": true,
+          "scenario_id": "SCN-water-road-01",
+          "payload": {
+            "task_type": "transportation.route.plan",
+            "reason_code": "NO_ROUTE"
+          },
+          "relationship_id": "R03",
+          "task_id": "7081e0ba-432d-43e2-a1ba-06900fcda113",
+          "status": "rejected",
+          "incident_id": "INC-20261210-W001"
+        },
+        "created_at": "2026-12-10T19:44:12+02:00"
+      },
+      {
+        "seq": 19,
+        "message_id": "5411836b-3632-49b0-90fc-555a82cc5ecd",
+        "direction": "in",
+        "channel": "external",
+        "relationship_id": "R03",
+        "msg_key": "transportation.road.closed",
+        "message_type": "event",
+        "status": null,
+        "source_agent_id": "transportation.road-status",
+        "target": "water",
+        "correlation_id": "567fcbc9-1a52-4b96-bfc9-3b6fe2bd9495",
+        "task_id": null,
+        "incident_id": "INC-20261210-W001",
+        "origin": "local-mock",
+        "accepted": 1,
+        "errors": [],
+        "envelope": {
+          "schema_version": "3.0",
+          "message_id": "5411836b-3632-49b0-90fc-555a82cc5ecd",
+          "message_type": "event",
+          "source_module": "transportation",
+          "source_agent_id": "transportation.road-status",
+          "target_module": "water",
+          "correlation_id": "567fcbc9-1a52-4b96-bfc9-3b6fe2bd9495",
+          "timestamp": "2026-12-10T19:44:12+02:00",
+          "simulated": true,
+          "scenario_id": "SCN-water-road-01",
+          "payload": {
+            "segment_id": "SEG-DEMO-01",
+            "effective_from": "2026-12-10T19:44:12+02:00",
+            "road_state_version": 2,
+            "approval_ref": "APR-MOCK-001",
+            "effective_until": "2026-12-10T20:44:12+02:00",
+            "geometry": {
+              "type": "LineString",
+              "coordinates": [
+                [
+                  35.096,
+                  31.5293
+                ],
+                [
+                  35.104,
+                  31.5293
+                ]
+              ]
+            }
+          },
+          "relationship_id": "R03",
+          "event_type": "transportation.road.closed",
+          "incident_id": "INC-20261210-W001",
+          "location": {
+            "lat": 31.5293,
+            "lon": 35.096
+          }
+        },
+        "created_at": "2026-12-10T19:44:12+02:00"
+      },
+      {
+        "seq": 17,
+        "message_id": "f6287236-abfe-47c7-aef1-150b3a2f3dae",
+        "direction": "out",
+        "channel": "external",
+        "relationship_id": "R03",
+        "msg_key": "transportation.route.plan",
+        "message_type": "task_request",
+        "status": null,
+        "source_agent_id": "water.maintenance-dispatch",
+        "target": "transportation",
+        "correlation_id": "567fcbc9-1a52-4b96-bfc9-3b6fe2bd9495",
+        "task_id": "7081e0ba-432d-43e2-a1ba-06900fcda113",
+        "incident_id": "INC-20261210-W001",
+        "origin": "water",
+        "accepted": 1,
+        "errors": [],
+        "envelope": {
+          "schema_version": "3.0",
+          "message_id": "f6287236-abfe-47c7-aef1-150b3a2f3dae",
+          "message_type": "task_request",
+          "source_module": "water",
+          "source_agent_id": "water.maintenance-dispatch",
+          "target_module": "transportation",
+          "correlation_id": "567fcbc9-1a52-4b96-bfc9-3b6fe2bd9495",
+          "timestamp": "2026-12-10T19:44:12+02:00",
+          "simulated": true,
+          "scenario_id": "SCN-water-road-01",
+          "payload": {
+            "origin": {
+              "lat": 31.54,
+              "lon": 35.09
+            },
+            "destination": {
+              "lat": 31.5302,
+              "lon": 35.1
+            },
+            "mode": "repair",
+            "purpose": "water maintenance crew to PIPE-DEMO-01",
+            "avoid_segment_ids": [
+              "SEG-DEMO-01"
+            ],
+            "task_type": "transportation.route.plan"
+          },
+          "relationship_id": "R03",
+          "task_id": "7081e0ba-432d-43e2-a1ba-06900fcda113",
+          "incident_id": "INC-20261210-W001"
+        },
+        "created_at": "2026-12-10T19:44:12+02:00"
+      },
+      {
+        "seq": 16,
+        "message_id": "3c839551-db46-48b6-a6ec-dd57366de135",
+        "direction": "in",
+        "channel": "external",
+        "relationship_id": "R03",
+        "msg_key": "transportation.road.closure.request",
+        "message_type": "task_status",
+        "status": "completed",
+        "source_agent_id": "transportation.road-status",
+        "target": "water",
+        "correlation_id": "567fcbc9-1a52-4b96-bfc9-3b6fe2bd9495",
+        "task_id": "6c8bef21-2c9f-4a9e-a6b5-376c485add70",
+        "incident_id": "INC-20261210-W001",
+        "origin": "local-mock",
+        "accepted": 1,
+        "errors": [],
+        "envelope": {
+          "schema_version": "3.0",
+          "message_id": "3c839551-db46-48b6-a6ec-dd57366de135",
+          "message_type": "task_status",
+          "source_module": "transportation",
+          "source_agent_id": "transportation.road-status",
+          "target_module": "water",
+          "correlation_id": "567fcbc9-1a52-4b96-bfc9-3b6fe2bd9495",
+          "timestamp": "2026-12-10T19:44:12+02:00",
+          "simulated": true,
+          "scenario_id": "SCN-water-road-01",
+          "payload": {
+            "task_type": "transportation.road.closure.request",
+            "segment_id": "SEG-DEMO-01",
+            "road_state_version": 2,
+            "effective_from": "2026-12-10T19:44:12+02:00",
+            "effective_until": "2026-12-10T20:44:12+02:00",
+            "approval_ref": "APR-MOCK-001"
+          },
+          "relationship_id": "R03",
+          "task_id": "6c8bef21-2c9f-4a9e-a6b5-376c485add70",
+          "status": "completed",
+          "incident_id": "INC-20261210-W001"
+        },
+        "created_at": "2026-12-10T19:44:12+02:00"
+      },
+      {
+        "seq": 14,
+        "message_id": "479862d7-53ad-4ca3-a329-9e696c4dc9fa",
+        "direction": "in",
+        "channel": "external",
+        "relationship_id": "R03",
+        "msg_key": "transportation.road.closure.request",
+        "message_type": "task_ack",
+        "status": "accepted",
+        "source_agent_id": "transportation.road-status",
+        "target": "water",
+        "correlation_id": "567fcbc9-1a52-4b96-bfc9-3b6fe2bd9495",
+        "task_id": "6c8bef21-2c9f-4a9e-a6b5-376c485add70",
+        "incident_id": "INC-20261210-W001",
+        "origin": "local-mock",
+        "accepted": 1,
+        "errors": [],
+        "envelope": {
+          "schema_version": "3.0",
+          "message_id": "479862d7-53ad-4ca3-a329-9e696c4dc9fa",
+          "message_type": "task_ack",
+          "source_module": "transportation",
+          "source_agent_id": "transportation.road-status",
+          "target_module": "water",
+          "correlation_id": "567fcbc9-1a52-4b96-bfc9-3b6fe2bd9495",
+          "timestamp": "2026-12-10T19:44:12+02:00",
+          "simulated": true,
+          "scenario_id": "SCN-water-road-01",
+          "payload": {
+            "task_type": "transportation.road.closure.request"
+          },
+          "relationship_id": "R03",
+          "task_id": "6c8bef21-2c9f-4a9e-a6b5-376c485add70",
+          "status": "accepted",
+          "incident_id": "INC-20261210-W001"
+        },
+        "created_at": "2026-12-10T19:44:12+02:00"
+      },
+      {
+        "seq": 12,
+        "message_id": "2715822d-dc08-4cee-b498-25da9324c156",
+        "direction": "out",
+        "channel": "external",
+        "relationship_id": "R03",
+        "msg_key": "transportation.road.closure.request",
+        "message_type": "task_request",
+        "status": null,
+        "source_agent_id": "water.maintenance-dispatch",
+        "target": "transportation",
+        "correlation_id": "567fcbc9-1a52-4b96-bfc9-3b6fe2bd9495",
+        "task_id": "6c8bef21-2c9f-4a9e-a6b5-376c485add70",
+        "incident_id": "INC-20261210-W001",
+        "origin": "water",
+        "accepted": 1,
+        "errors": [],
+        "envelope": {
+          "schema_version": "3.0",
+          "message_id": "2715822d-dc08-4cee-b498-25da9324c156",
+          "message_type": "task_request",
+          "source_module": "water",
+          "source_agent_id": "water.maintenance-dispatch",
+          "target_module": "transportation",
+          "correlation_id": "567fcbc9-1a52-4b96-bfc9-3b6fe2bd9495",
+          "timestamp": "2026-12-10T19:44:12+02:00",
+          "simulated": true,
+          "scenario_id": "SCN-water-road-01",
+          "payload": {
+            "segment_id": "SEG-DEMO-01",
+            "effective_from": "2026-12-10T19:44:12+02:00",
+            "effective_until": "2026-12-10T20:44:12+02:00",
+            "reason": "water main repair PIPE-DEMO-01 (INC-20261210-W001)",
+            "evidence_ref": "INC-20261210-W001",
+            "task_type": "transportation.road.closure.request"
+          },
+          "relationship_id": "R03",
+          "task_id": "6c8bef21-2c9f-4a9e-a6b5-376c485add70",
+          "incident_id": "INC-20261210-W001"
+        },
+        "created_at": "2026-12-10T19:44:12+02:00"
+      },
+      {
+        "seq": 8,
+        "message_id": "0d814b39-2240-4458-8ae8-f5386602c24e",
+        "direction": "out",
+        "channel": "external",
+        "relationship_id": "R22",
+        "msg_key": "water.irrigation.availability",
+        "message_type": "event",
+        "status": null,
+        "source_agent_id": "water.distribution-load",
+        "target": "agriculture",
+        "correlation_id": "b28ae2f3-49cf-40b4-8f2b-7f16728e8995",
+        "task_id": null,
+        "incident_id": null,
+        "origin": "water",
+        "accepted": 1,
+        "errors": [],
+        "envelope": {
+          "schema_version": "3.0",
+          "message_id": "0d814b39-2240-4458-8ae8-f5386602c24e",
+          "message_type": "event",
+          "source_module": "water",
+          "source_agent_id": "water.distribution-load",
+          "target_module": "agriculture",
+          "correlation_id": "b28ae2f3-49cf-40b4-8f2b-7f16728e8995",
+          "timestamp": "2026-12-10T19:44:12+02:00",
+          "simulated": true,
+          "scenario_id": "SCN-water-road-01",
+          "payload": {
+            "zone_id": "ZONE-DEMO-01",
+            "available_m3": 20,
+            "window_start": "2026-12-10T19:44:12+02:00",
+            "window_end": "2026-12-10T20:36:12+02:00",
+            "quality_state": "safe",
+            "observed_at": "2026-12-10T19:44:12+02:00",
+            "valid_until": "2026-12-10T19:54:12+02:00"
+          },
+          "relationship_id": "R22",
+          "event_type": "water.irrigation.availability"
+        },
+        "created_at": "2026-12-10T19:44:12+02:00"
+      },
       {
         "seq": 6,
-        "agent_id": "water.distribution-load",
-        "counterpart": "water.citizen-support",
-        "action": "local_handoff",
-        "summary": "Distribution plan updated (simulated redistribution)",
-        "status": "sending",
-        "correlation_id": "4be03e2c-d21f-4cdb-b173-f9239a837adb",
-        "incident_id": "INC-20261210-W001",
-        "message_id": "bcbbf7ac-e27e-42f7-8cc0-31933bedb43e",
-        "created_at": "2026-12-10T19:44:12+02:00"
-      },
-      {
-        "seq": 5,
-        "agent_id": "water.distribution-load",
-        "counterpart": null,
-        "action": "local_decision",
-        "summary": "PLAN_REDISTRIBUTION: 12 kW <= 15.0 kW valid until 2026-12-10T19:54:12+02:00 (simulated plan only; no pump control, no reservation)",
-        "status": "completed",
-        "correlation_id": "4be03e2c-d21f-4cdb-b173-f9239a837adb",
-        "incident_id": "INC-20261210-W001",
-        "message_id": "4f183c4b-003b-4507-87c6-93c14c9b1309",
-        "created_at": "2026-12-10T19:44:12+02:00"
-      },
-      {
-        "seq": 4,
-        "agent_id": "water.distribution-load",
-        "counterpart": "water.citizen-support",
-        "action": "local_handoff",
-        "summary": "Distribution status: supply interrupted in zone",
-        "status": "sending",
-        "correlation_id": "4be03e2c-d21f-4cdb-b173-f9239a837adb",
-        "incident_id": "INC-20261210-W001",
-        "message_id": "d6522d5b-6c4f-4b34-b8cb-1e8b67410a4a",
-        "created_at": "2026-12-10T19:44:12+02:00"
-      },
-      {
-        "seq": 3,
-        "agent_id": "water.pressure-flow",
-        "counterpart": "water.distribution-load",
-        "action": "local_handoff",
-        "summary": "Leak verified - assess distribution",
-        "status": "sending",
-        "correlation_id": "4be03e2c-d21f-4cdb-b173-f9239a837adb",
-        "incident_id": "INC-20261210-W001",
-        "message_id": "f3db7912-18cd-45f5-84c1-a60f89df8b61",
-        "created_at": "2026-12-10T19:44:12+02:00"
-      },
-      {
-        "seq": 2,
-        "agent_id": "water.maintenance-dispatch",
-        "counterpart": null,
-        "action": "local_decision",
-        "summary": "HOLD: MR-20261210-001: no valid route (NO_ROUTE)",
-        "status": "waiting",
-        "correlation_id": "4be03e2c-d21f-4cdb-b173-f9239a837adb",
-        "incident_id": "INC-20261210-W001",
-        "message_id": "72b4b5b2-64fd-4321-a5ae-2818090282b4",
-        "created_at": "2026-12-10T19:44:12+02:00"
-      },
-      {
-        "seq": 1,
-        "agent_id": "water.pressure-flow",
-        "counterpart": "water.maintenance-dispatch",
-        "action": "local_handoff",
-        "summary": "Leak verified - assess repair",
-        "status": "sending",
-        "correlation_id": "4be03e2c-d21f-4cdb-b173-f9239a837adb",
-        "incident_id": "INC-20261210-W001",
-        "message_id": "bbd6ab5d-2ff0-4eb2-80ef-de74b93d6fc7",
+        "message_id": "1fc56275-b560-4a26-9c3f-4969d45c69c5",
+        "direction": "in",
+        "channel": "external",
+        "relationship_id": "R14",
+        "msg_key": "energy.supply.status",
+        "message_type": "event",
+        "status": null,
+        "source_agent_id": "energy.energy-monitoring",
+        "target": "water",
+        "correlation_id": "b28ae2f3-49cf-40b4-8f2b-7f16728e8995",
+        "task_id": null,
+        "incident_id": null,
+        "origin": "local-mock",
+        "accepted": 1,
+        "errors": [],
+        "envelope": {
+          "schema_version": "3.0",
+          "message_id": "1fc56275-b560-4a26-9c3f-4969d45c69c5",
+          "message_type": "event",
+          "source_module": "energy",
+          "source_agent_id": "energy.energy-monitoring",
+          "target_module": "water",
+          "correlation_id": "b28ae2f3-49cf-40b4-8f2b-7f16728e8995",
+          "timestamp": "2026-12-10T19:44:12+02:00",
+          "simulated": true,
+          "scenario_id": "SCN-water-road-01",
+          "payload": {
+            "facility_id": "FAC-DEMO-03",
+            "supply_state": "available",
+            "backup_state": "unavailable",
+            "available_kw": 15,
+            "observed_at": "2026-12-10T19:44:12+02:00",
+            "valid_until": "2026-12-10T19:54:12+02:00",
+            "source_ref": "FIX-POWER-03",
+            "asset_id": "PUMP-DEMO-01"
+          },
+          "relationship_id": "R14",
+          "event_type": "energy.supply.status"
+        },
         "created_at": "2026-12-10T19:44:12+02:00"
       }
     ],
-    "decisions": [
+    "/api/tasks": [
       {
-        "seq": 5,
-        "agent_id": "water.distribution-load",
-        "decision": "PLAN_REDISTRIBUTION",
-        "reason": "12 kW <= 15.0 kW valid until 2026-12-10T19:54:12+02:00 (simulated plan only; no pump control, no reservation)",
-        "context": {
-          "purpose": "leak redistribution",
-          "required_kw": 12,
-          "facility_id": "FAC-DEMO-03",
-          "zone_id": "ZONE-DEMO-01"
-        },
-        "correlation_id": "4be03e2c-d21f-4cdb-b173-f9239a837adb",
-        "created_at": "2026-12-10T19:44:12+02:00"
+        "task_id": "6c8bef21-2c9f-4a9e-a6b5-376c485add70",
+        "relationship_id": "R03",
+        "task_type": "transportation.road.closure.request",
+        "role": "requester",
+        "water_agent": "water.maintenance-dispatch",
+        "counterpart": "transportation.road-status",
+        "state": "completed",
+        "reason_code": null,
+        "correlation_id": "567fcbc9-1a52-4b96-bfc9-3b6fe2bd9495",
+        "incident_id": "INC-20261210-W001",
+        "created_at": "2026-12-10T19:44:12+02:00",
+        "updated_at": "2026-12-10T19:44:12+02:00"
       },
       {
-        "seq": 4,
-        "agent_id": "water.maintenance-dispatch",
-        "decision": "HOLD",
-        "reason": "MR-20261210-001: no valid route (NO_ROUTE)",
-        "context": {},
-        "correlation_id": "4be03e2c-d21f-4cdb-b173-f9239a837adb",
-        "created_at": "2026-12-10T19:44:12+02:00"
+        "task_id": "7081e0ba-432d-43e2-a1ba-06900fcda113",
+        "relationship_id": "R03",
+        "task_type": "transportation.route.plan",
+        "role": "requester",
+        "water_agent": "water.maintenance-dispatch",
+        "counterpart": "transportation.transportation-coordination",
+        "state": "rejected",
+        "reason_code": "NO_ROUTE",
+        "correlation_id": "567fcbc9-1a52-4b96-bfc9-3b6fe2bd9495",
+        "incident_id": "INC-20261210-W001",
+        "created_at": "2026-12-10T19:44:12+02:00",
+        "updated_at": "2026-12-10T19:44:12+02:00"
       },
       {
-        "seq": 3,
-        "agent_id": "water.maintenance-dispatch",
-        "decision": "REPAIR_REQUIRED",
-        "reason": "MR-20261210-001: PIPE-DEMO-01 (major)",
-        "context": {},
-        "correlation_id": "4be03e2c-d21f-4cdb-b173-f9239a837adb",
-        "created_at": "2026-12-10T19:44:12+02:00"
-      },
-      {
-        "seq": 2,
-        "agent_id": "water.pressure-flow",
-        "decision": "LEAK_VERIFIED",
-        "reason": "PIPE-DEMO-01 leak_signature (195.0 kPa, 19.0 L/s)",
-        "context": {},
-        "correlation_id": "4be03e2c-d21f-4cdb-b173-f9239a837adb",
-        "created_at": "2026-12-10T19:44:12+02:00"
-      },
-      {
-        "seq": 1,
-        "agent_id": "water.pressure-flow",
-        "decision": "SUSPECTED",
-        "reason": "PIPE-DEMO-01: leak_signature, awaiting confirming reading",
-        "context": {},
-        "correlation_id": null,
-        "created_at": "2026-12-10T19:44:12+02:00"
+        "task_id": "e5ef454b-92a5-4b36-afa6-5c271f193429",
+        "relationship_id": "R14",
+        "task_type": "energy.capacity.assess",
+        "role": "requester",
+        "water_agent": "water.distribution-load",
+        "counterpart": "energy.energy-optimization",
+        "state": "completed",
+        "reason_code": null,
+        "correlation_id": "567fcbc9-1a52-4b96-bfc9-3b6fe2bd9495",
+        "incident_id": "INC-20261210-W001",
+        "created_at": "2026-12-10T19:44:12+02:00",
+        "updated_at": "2026-12-10T19:44:12+02:00"
       }
-    ]
-  },
-  "transportation_responses": [
-    {
-      "seq": 7,
-      "message_id": "b302923e-bace-44b3-a7b4-3dbf96580b84",
-      "direction": "in",
-      "channel": "external",
-      "relationship_id": "R03",
-      "msg_key": "transportation.road.closure.request",
-      "message_type": "task_ack",
-      "status": "accepted",
-      "source_agent_id": "transportation.road-status",
-      "target": "water",
-      "correlation_id": "4be03e2c-d21f-4cdb-b173-f9239a837adb",
-      "task_id": "4e8be70a-343a-48e9-a239-a11a41ae0808",
-      "incident_id": "INC-20261210-W001",
-      "origin": "local-mock",
-      "accepted": 1,
-      "errors": [],
-      "envelope": {
-        "schema_version": "3.0",
-        "message_id": "b302923e-bace-44b3-a7b4-3dbf96580b84",
-        "message_type": "task_ack",
-        "source_module": "transportation",
-        "source_agent_id": "transportation.road-status",
-        "target_module": "water",
-        "correlation_id": "4be03e2c-d21f-4cdb-b173-f9239a837adb",
-        "timestamp": "2026-12-10T19:44:12+02:00",
-        "simulated": true,
-        "scenario_id": "SCN-water-road-01",
-        "payload": {
-          "task_type": "transportation.road.closure.request"
+    ],
+    "/api/state": {
+      "time": "2026-12-10T19:44:12+02:00",
+      "mode": "mock",
+      "network_status": "alert",
+      "zones": [
+        {
+          "zone_id": "ZONE-DEMO-01",
+          "name": "Old City",
+          "polygon": [
+            [
+              31.536,
+              35.092
+            ],
+            [
+              31.536,
+              35.108
+            ],
+            [
+              31.524,
+              35.108
+            ],
+            [
+              31.524,
+              35.092
+            ]
+          ],
+          "center": {
+            "lat": 31.53,
+            "lon": 35.1
+          },
+          "available_m3": 8,
+          "quality_state": "safe",
+          "service_state": "reduced",
+          "restoration_eta": "2026-12-10T22:44:12+02:00",
+          "availability_observed_at": "2026-12-10T19:44:12+02:00",
+          "availability_valid_until": "2026-12-10T19:54:12+02:00",
+          "availability_fresh": true
         },
-        "relationship_id": "R03",
-        "task_id": "4e8be70a-343a-48e9-a239-a11a41ae0808",
-        "status": "accepted",
-        "incident_id": "INC-20261210-W001"
-      },
-      "created_at": "2026-12-10T19:44:12+02:00"
-    },
-    {
-      "seq": 8,
-      "message_id": "ab7a2585-ffc5-4728-b9e0-83c0b6d06cd3",
-      "direction": "in",
-      "channel": "external",
-      "relationship_id": "R03",
-      "msg_key": "transportation.road.closure.request",
-      "message_type": "task_status",
-      "status": "completed",
-      "source_agent_id": "transportation.road-status",
-      "target": "water",
-      "correlation_id": "4be03e2c-d21f-4cdb-b173-f9239a837adb",
-      "task_id": "4e8be70a-343a-48e9-a239-a11a41ae0808",
-      "incident_id": "INC-20261210-W001",
-      "origin": "local-mock",
-      "accepted": 1,
-      "errors": [],
-      "envelope": {
-        "schema_version": "3.0",
-        "message_id": "ab7a2585-ffc5-4728-b9e0-83c0b6d06cd3",
-        "message_type": "task_status",
-        "source_module": "transportation",
-        "source_agent_id": "transportation.road-status",
-        "target_module": "water",
-        "correlation_id": "4be03e2c-d21f-4cdb-b173-f9239a837adb",
-        "timestamp": "2026-12-10T19:44:12+02:00",
-        "simulated": true,
-        "scenario_id": "SCN-water-road-01",
-        "payload": {
-          "task_type": "transportation.road.closure.request",
-          "segment_id": "SEG-DEMO-01",
-          "road_state_version": 2,
-          "effective_from": "2026-12-10T19:44:12+02:00",
-          "effective_until": "2026-12-10T20:44:12+02:00",
-          "approval_ref": "APR-MOCK-001"
+        {
+          "zone_id": "ZONE-DEMO-02",
+          "name": "North Hills",
+          "polygon": [
+            [
+              31.552,
+              35.086
+            ],
+            [
+              31.552,
+              35.106
+            ],
+            [
+              31.536,
+              35.106
+            ],
+            [
+              31.536,
+              35.086
+            ]
+          ],
+          "center": {
+            "lat": 31.545,
+            "lon": 35.096
+          },
+          "available_m3": 35,
+          "quality_state": "safe",
+          "service_state": "normal",
+          "restoration_eta": null,
+          "availability_observed_at": "2026-12-10T19:44:12+02:00",
+          "availability_valid_until": "2026-12-10T19:54:12+02:00",
+          "availability_fresh": true
         },
-        "relationship_id": "R03",
-        "task_id": "4e8be70a-343a-48e9-a239-a11a41ae0808",
-        "status": "completed",
-        "incident_id": "INC-20261210-W001"
-      },
-      "created_at": "2026-12-10T19:44:12+02:00"
-    },
-    {
-      "seq": 10,
-      "message_id": "4aaee921-14c7-4958-9f9a-2cfeebd6148a",
-      "direction": "in",
-      "channel": "external",
-      "relationship_id": "R03",
-      "msg_key": "transportation.road.closed",
-      "message_type": "event",
-      "status": null,
-      "source_agent_id": "transportation.road-status",
-      "target": "water",
-      "correlation_id": "4be03e2c-d21f-4cdb-b173-f9239a837adb",
-      "task_id": null,
-      "incident_id": "INC-20261210-W001",
-      "origin": "local-mock",
-      "accepted": 1,
-      "errors": [],
-      "envelope": {
-        "schema_version": "3.0",
-        "message_id": "4aaee921-14c7-4958-9f9a-2cfeebd6148a",
-        "message_type": "event",
-        "source_module": "transportation",
-        "source_agent_id": "transportation.road-status",
-        "target_module": "water",
-        "correlation_id": "4be03e2c-d21f-4cdb-b173-f9239a837adb",
-        "timestamp": "2026-12-10T19:44:12+02:00",
-        "simulated": true,
-        "scenario_id": "SCN-water-road-01",
-        "payload": {
+        {
+          "zone_id": "ZONE-DEMO-03",
+          "name": "East Farms",
+          "polygon": [
+            [
+              31.54,
+              35.108
+            ],
+            [
+              31.54,
+              35.128
+            ],
+            [
+              31.52,
+              35.128
+            ],
+            [
+              31.52,
+              35.108
+            ]
+          ],
+          "center": {
+            "lat": 31.53,
+            "lon": 35.118
+          },
+          "available_m3": 50,
+          "quality_state": "safe",
+          "service_state": "normal",
+          "restoration_eta": null,
+          "availability_observed_at": "2026-12-10T19:44:12+02:00",
+          "availability_valid_until": "2026-12-10T19:54:12+02:00",
+          "availability_fresh": true
+        },
+        {
+          "zone_id": "ZONE-DEMO-04",
+          "name": "South District",
+          "polygon": [
+            [
+              31.524,
+              35.088
+            ],
+            [
+              31.524,
+              35.108
+            ],
+            [
+              31.51,
+              35.108
+            ],
+            [
+              31.51,
+              35.088
+            ]
+          ],
+          "center": {
+            "lat": 31.517,
+            "lon": 35.099
+          },
+          "available_m3": 25,
+          "quality_state": "safe",
+          "service_state": "normal",
+          "restoration_eta": null,
+          "availability_observed_at": "2026-12-10T19:44:12+02:00",
+          "availability_valid_until": "2026-12-10T19:54:12+02:00",
+          "availability_fresh": true
+        }
+      ],
+      "pipes": [
+        {
+          "asset_id": "PIPE-DEMO-01",
+          "zone_id": "ZONE-DEMO-01",
+          "geometry": {
+            "type": "LineString",
+            "coordinates": [
+              [
+                35.094,
+                31.5302
+              ],
+              [
+                35.106,
+                31.5302
+              ]
+            ]
+          },
           "segment_id": "SEG-DEMO-01",
-          "effective_from": "2026-12-10T19:44:12+02:00",
-          "road_state_version": 2,
-          "approval_ref": "APR-MOCK-001",
-          "effective_until": "2026-12-10T20:44:12+02:00",
+          "baseline_kpa": 420,
+          "baseline_lps": 12,
+          "diameter_mm": 300,
+          "status": "leak",
+          "reading": {
+            "pressure_kpa": 195,
+            "flow_lps": 19
+          },
+          "reading_fresh": true,
+          "reading_complete": true
+        },
+        {
+          "asset_id": "PIPE-DEMO-02",
+          "zone_id": "ZONE-DEMO-02",
+          "geometry": {
+            "type": "LineString",
+            "coordinates": [
+              [
+                35.09,
+                31.548
+              ],
+              [
+                35.1,
+                31.538
+              ]
+            ]
+          },
+          "segment_id": "SEG-DEMO-03",
+          "baseline_kpa": 400,
+          "baseline_lps": 10,
+          "diameter_mm": 250,
+          "status": "normal",
+          "reading": {
+            "pressure_kpa": 400,
+            "flow_lps": 10
+          },
+          "reading_fresh": true,
+          "reading_complete": true
+        },
+        {
+          "asset_id": "PIPE-DEMO-03",
+          "zone_id": "ZONE-DEMO-03",
+          "geometry": {
+            "type": "LineString",
+            "coordinates": [
+              [
+                35.108,
+                31.53
+              ],
+              [
+                35.126,
+                31.53
+              ]
+            ]
+          },
+          "segment_id": null,
+          "baseline_kpa": 380,
+          "baseline_lps": 14,
+          "diameter_mm": 200,
+          "status": "normal",
+          "reading": {
+            "pressure_kpa": 380,
+            "flow_lps": 14
+          },
+          "reading_fresh": true,
+          "reading_complete": true
+        },
+        {
+          "asset_id": "PIPE-DEMO-04",
+          "zone_id": "ZONE-DEMO-04",
+          "geometry": {
+            "type": "LineString",
+            "coordinates": [
+              [
+                35.1002,
+                31.512
+              ],
+              [
+                35.1002,
+                31.524
+              ]
+            ]
+          },
+          "segment_id": "SEG-DEMO-02",
+          "baseline_kpa": 410,
+          "baseline_lps": 11,
+          "diameter_mm": 250,
+          "status": "normal",
+          "reading": {
+            "pressure_kpa": 410,
+            "flow_lps": 11
+          },
+          "reading_fresh": true,
+          "reading_complete": true
+        },
+        {
+          "asset_id": "PIPE-DEMO-05",
+          "zone_id": "ZONE-DEMO-01",
+          "geometry": {
+            "type": "LineString",
+            "coordinates": [
+              [
+                35.1,
+                31.536
+              ],
+              [
+                35.1,
+                31.5245
+              ]
+            ]
+          },
+          "segment_id": null,
+          "baseline_kpa": 430,
+          "baseline_lps": 9,
+          "diameter_mm": 150,
+          "status": "normal",
+          "reading": {
+            "pressure_kpa": 430,
+            "flow_lps": 9
+          },
+          "reading_fresh": true,
+          "reading_complete": true
+        }
+      ],
+      "quality": {
+        "ZONE-DEMO-01": {
+          "asset_id": "PIPE-DEMO-01",
+          "values": {
+            "ph": 7.4,
+            "turbidity_ntu": 0.4,
+            "chlorine_mg_l": 0.8
+          },
+          "observed_at": "2026-12-10T19:44:12+02:00",
+          "fresh": true
+        },
+        "ZONE-DEMO-02": {
+          "asset_id": "PIPE-DEMO-02",
+          "values": {
+            "ph": 7.4,
+            "turbidity_ntu": 0.4,
+            "chlorine_mg_l": 0.8
+          },
+          "observed_at": "2026-12-10T19:44:12+02:00",
+          "fresh": true
+        },
+        "ZONE-DEMO-03": {
+          "asset_id": "PIPE-DEMO-03",
+          "values": {
+            "ph": 7.4,
+            "turbidity_ntu": 0.4,
+            "chlorine_mg_l": 0.8
+          },
+          "observed_at": "2026-12-10T19:44:12+02:00",
+          "fresh": true
+        },
+        "ZONE-DEMO-04": {
+          "asset_id": "PIPE-DEMO-04",
+          "values": {
+            "ph": 7.4,
+            "turbidity_ntu": 0.4,
+            "chlorine_mg_l": 0.8
+          },
+          "observed_at": "2026-12-10T19:44:12+02:00",
+          "fresh": true
+        }
+      },
+      "hydrants": [
+        {
+          "hydrant_id": "HYD-DEMO-01",
+          "zone_id": "ZONE-DEMO-01",
+          "location": {
+            "lat": 31.53,
+            "lon": 35.1
+          },
+          "dedicated": 1,
+          "status": "in_service",
+          "pressure_kpa": 200,
+          "fresh": true
+        },
+        {
+          "hydrant_id": "HYD-DEMO-02",
+          "zone_id": "ZONE-DEMO-01",
+          "location": {
+            "lat": 31.5312,
+            "lon": 35.1012
+          },
+          "dedicated": 0,
+          "status": "in_service",
+          "pressure_kpa": 340,
+          "fresh": true
+        },
+        {
+          "hydrant_id": "HYD-DEMO-03",
+          "zone_id": "ZONE-DEMO-02",
+          "location": {
+            "lat": 31.546,
+            "lon": 35.094
+          },
+          "dedicated": 0,
+          "status": "in_service",
+          "pressure_kpa": 360,
+          "fresh": true
+        },
+        {
+          "hydrant_id": "HYD-DEMO-04",
+          "zone_id": "ZONE-DEMO-03",
+          "location": {
+            "lat": 31.528,
+            "lon": 35.119
+          },
+          "dedicated": 0,
+          "status": "in_service",
+          "pressure_kpa": 330,
+          "fresh": true
+        },
+        {
+          "hydrant_id": "HYD-DEMO-05",
+          "zone_id": "ZONE-DEMO-04",
+          "location": {
+            "lat": 31.516,
+            "lon": 35.097
+          },
+          "dedicated": 0,
+          "status": "in_service",
+          "pressure_kpa": 345,
+          "fresh": true
+        }
+      ],
+      "tanks": [
+        {
+          "tank_id": "TANK-DEMO-01",
+          "zone_id": "ZONE-DEMO-01",
+          "location": {
+            "lat": 31.534,
+            "lon": 35.095
+          },
+          "capacity_m3": 800,
+          "level_m3": 560
+        },
+        {
+          "tank_id": "TANK-DEMO-02",
+          "zone_id": "ZONE-DEMO-02",
+          "location": {
+            "lat": 31.549,
+            "lon": 35.091
+          },
+          "capacity_m3": 1200,
+          "level_m3": 1010
+        },
+        {
+          "tank_id": "TANK-DEMO-03",
+          "zone_id": "ZONE-DEMO-03",
+          "location": {
+            "lat": 31.536,
+            "lon": 35.122
+          },
+          "capacity_m3": 600,
+          "level_m3": 330
+        },
+        {
+          "tank_id": "TANK-DEMO-04",
+          "zone_id": "ZONE-DEMO-04",
+          "location": {
+            "lat": 31.513,
+            "lon": 35.093
+          },
+          "capacity_m3": 700,
+          "level_m3": 480
+        }
+      ],
+      "pumps": [
+        {
+          "asset_id": "PUMP-DEMO-01",
+          "facility_id": "FAC-DEMO-03",
+          "zone_id": "ZONE-DEMO-02",
+          "location": {
+            "lat": 31.548,
+            "lon": 35.092
+          },
+          "rated_kw": 12
+        }
+      ],
+      "segments": [
+        {
+          "segment_id": "SEG-DEMO-01",
           "geometry": {
             "type": "LineString",
             "coordinates": [
@@ -770,124 +2216,293 @@
                 31.5293
               ]
             ]
+          },
+          "state": "closed",
+          "road_state_version": 2,
+          "approval_ref": "APR-MOCK-001",
+          "effective_from": "2026-12-10T19:44:12+02:00",
+          "effective_until": "2026-12-10T20:44:12+02:00"
+        },
+        {
+          "segment_id": "SEG-DEMO-02",
+          "geometry": {
+            "type": "LineString",
+            "coordinates": [
+              [
+                35.0992,
+                31.512
+              ],
+              [
+                35.0992,
+                31.524
+              ]
+            ]
+          },
+          "state": "open",
+          "road_state_version": 1,
+          "approval_ref": null,
+          "effective_from": null,
+          "effective_until": null
+        },
+        {
+          "segment_id": "SEG-DEMO-03",
+          "geometry": {
+            "type": "LineString",
+            "coordinates": [
+              [
+                35.09,
+                31.54
+              ],
+              [
+                35.1,
+                31.536
+              ]
+            ]
+          },
+          "state": "open",
+          "road_state_version": 1,
+          "approval_ref": null,
+          "effective_from": null,
+          "effective_until": null
+        }
+      ],
+      "depot": {
+        "depot_id": "DEPOT-WATER-01",
+        "location": {
+          "lat": 31.54,
+          "lon": 35.09
+        }
+      },
+      "incidents": [
+        {
+          "incident_id": "INC-20261210-W001",
+          "kind": "leak",
+          "asset_id": "PIPE-DEMO-01",
+          "zone_id": "ZONE-DEMO-01",
+          "severity": "major",
+          "status": "verified",
+          "location": {
+            "lat": 31.5302,
+            "lon": 35.1
+          },
+          "detected_by": "water.pressure-flow",
+          "correlation_id": "567fcbc9-1a52-4b96-bfc9-3b6fe2bd9495",
+          "detail": {
+            "signature": "leak_signature",
+            "pressure_kpa": 195,
+            "flow_lps": 19
+          },
+          "created_at": "2026-12-10T19:44:12+02:00",
+          "updated_at": "2026-12-10T19:44:12+02:00"
+        }
+      ],
+      "active_incidents": 1,
+      "maintenance": [
+        {
+          "request_id": "MR-20261210-001",
+          "incident_id": "INC-20261210-W001",
+          "asset_id": "PIPE-DEMO-01",
+          "zone_id": "ZONE-DEMO-01",
+          "segment_id": "SEG-DEMO-01",
+          "status": "route_unavailable",
+          "closure_state": "closed",
+          "road_state_version": 2,
+          "approval_ref": "APR-MOCK-001",
+          "effective_until": "2026-12-10T20:44:12+02:00",
+          "route": null,
+          "reason_code": "NO_ROUTE",
+          "correlation_id": "567fcbc9-1a52-4b96-bfc9-3b6fe2bd9495",
+          "timeline": [
+            {
+              "at": "2026-12-10T19:44:12+02:00",
+              "status": "assessing",
+              "note": "major leak on PIPE-DEMO-01; est. repair 3 h"
+            },
+            {
+              "at": "2026-12-10T19:44:12+02:00",
+              "status": "closure_requested",
+              "note": "closure review requested for SEG-DEMO-01"
+            },
+            {
+              "at": "2026-12-10T19:44:12+02:00",
+              "status": "closure_under_review",
+              "note": "T2 accepted closure review"
+            },
+            {
+              "at": "2026-12-10T19:44:12+02:00",
+              "status": "closure_approved",
+              "note": "T2 approved closure APR-MOCK-001 v2"
+            },
+            {
+              "at": "2026-12-10T19:44:12+02:00",
+              "status": "route_requested",
+              "note": "repair route requested from T5"
+            },
+            {
+              "at": "2026-12-10T19:44:12+02:00",
+              "status": "route_requested",
+              "note": "T2 closure v2 confirmed"
+            },
+            {
+              "at": "2026-12-10T19:44:12+02:00",
+              "status": "route_unavailable",
+              "note": "route task rejected (NO_ROUTE)"
+            }
+          ],
+          "created_at": "2026-12-10T19:44:12+02:00",
+          "updated_at": "2026-12-10T19:44:12+02:00"
+        }
+      ],
+      "energy": [
+        {
+          "facility_id": "FAC-DEMO-03",
+          "asset_id": "PUMP-DEMO-01",
+          "supply_state": "available",
+          "backup_state": "unavailable",
+          "available_kw": 15,
+          "observed_at": "2026-12-10T19:44:12+02:00",
+          "valid_until": "2026-12-10T19:54:12+02:00",
+          "source_ref": "FIX-POWER-03",
+          "message_id": "1fc56275-b560-4a26-9c3f-4969d45c69c5",
+          "fresh": true
+        }
+      ],
+      "agents": [
+        {
+          "short": "W1",
+          "agent_id": "water.pressure-flow",
+          "name": "Pressure and Flow",
+          "state": "active",
+          "last_action": "→ W3: Leak verified - assess distribution",
+          "last_active_at": "2026-12-10T19:44:12+02:00",
+          "responsibilities": [
+            "Monitor simulated pipe pressure and flow; detect leaks and abnormal pressure drops",
+            "Verify leak incidents using fresh, known sensor records (2 consecutive abnormal readings)",
+            "Publish water.leak.detected (platform) and water.incident.verified (R20 -> C1)",
+            "Answer water.hydrant.assess (R20, C3 -> W1) from dedicated hydrant fixtures only",
+            "Verify citizen reports for W5 against sensor records"
+          ],
+          "local_initialized": true,
+          "hub_registered": false,
+          "registered": false,
+          "healthy": true,
+          "counters": {
+            "sent": 6,
+            "received": 0,
+            "tasks_pending": 0,
+            "tasks_completed": 0,
+            "tasks_failed": 0,
+            "errors": 0
           }
         },
-        "relationship_id": "R03",
-        "event_type": "transportation.road.closed",
-        "incident_id": "INC-20261210-W001"
-      },
-      "created_at": "2026-12-10T19:44:12+02:00"
-    },
-    {
-      "seq": 11,
-      "message_id": "5fd3147d-d956-4f4f-b757-645b7c0b6bbd",
-      "direction": "in",
-      "channel": "external",
-      "relationship_id": "R03",
-      "msg_key": "transportation.route.plan",
-      "message_type": "task_ack",
-      "status": "rejected",
-      "source_agent_id": "transportation.transportation-coordination",
-      "target": "water",
-      "correlation_id": "4be03e2c-d21f-4cdb-b173-f9239a837adb",
-      "task_id": "1216e78f-c4f1-4bce-8162-61f6e2ecf59f",
-      "incident_id": "INC-20261210-W001",
-      "origin": "local-mock",
-      "accepted": 1,
-      "errors": [],
-      "envelope": {
-        "schema_version": "3.0",
-        "message_id": "5fd3147d-d956-4f4f-b757-645b7c0b6bbd",
-        "message_type": "task_ack",
-        "source_module": "transportation",
-        "source_agent_id": "transportation.transportation-coordination",
-        "target_module": "water",
-        "correlation_id": "4be03e2c-d21f-4cdb-b173-f9239a837adb",
-        "timestamp": "2026-12-10T19:44:12+02:00",
-        "simulated": true,
-        "scenario_id": "SCN-water-road-01",
-        "payload": {
-          "task_type": "transportation.route.plan",
-          "reason_code": "NO_ROUTE"
+        {
+          "short": "W2",
+          "agent_id": "water.water-quality",
+          "name": "Water Quality",
+          "state": "idle",
+          "last_action": null,
+          "last_active_at": null,
+          "responsibilities": [
+            "Monitor simulated chlorine, turbidity and pH readings",
+            "Verify readings (known sensor, fresh, physically valid) and classify severity",
+            "Publish water.quality.alert and water.incident.verified to Emergency C1 (R20) for major/critical alerts",
+            "Notify W3 (hold unsafe allocations) and W5 (public advisory)"
+          ],
+          "local_initialized": true,
+          "hub_registered": false,
+          "registered": false,
+          "healthy": true,
+          "counters": {
+            "sent": 1,
+            "received": 0,
+            "tasks_pending": 0,
+            "tasks_completed": 0,
+            "tasks_failed": 0,
+            "errors": 0
+          }
         },
-        "relationship_id": "R03",
-        "task_id": "1216e78f-c4f1-4bce-8162-61f6e2ecf59f",
-        "status": "rejected",
-        "incident_id": "INC-20261210-W001"
-      },
-      "created_at": "2026-12-10T19:44:12+02:00"
-    }
-  ],
-  "transportation_tasks": [
-    {
-      "task_id": "4e8be70a-343a-48e9-a239-a11a41ae0808",
-      "relationship_id": "R03",
-      "task_type": "transportation.road.closure.request",
-      "role": "requester",
-      "water_agent": "water.maintenance-dispatch",
-      "counterpart": "transportation.road-status",
-      "state": "completed",
-      "reason_code": null,
-      "correlation_id": "4be03e2c-d21f-4cdb-b173-f9239a837adb",
-      "incident_id": "INC-20261210-W001",
-      "created_at": "2026-12-10T19:44:12+02:00",
-      "updated_at": "2026-12-10T19:44:12+02:00"
-    },
-    {
-      "task_id": "1216e78f-c4f1-4bce-8162-61f6e2ecf59f",
-      "relationship_id": "R03",
-      "task_type": "transportation.route.plan",
-      "role": "requester",
-      "water_agent": "water.maintenance-dispatch",
-      "counterpart": "transportation.transportation-coordination",
-      "state": "rejected",
-      "reason_code": "NO_ROUTE",
-      "correlation_id": "4be03e2c-d21f-4cdb-b173-f9239a837adb",
-      "incident_id": "INC-20261210-W001",
-      "created_at": "2026-12-10T19:44:12+02:00",
-      "updated_at": "2026-12-10T19:44:12+02:00"
-    }
-  ],
-  "road_final_state": {
-    "segment_id": "SEG-DEMO-01",
-    "geometry": {
-      "type": "LineString",
-      "coordinates": [
-        [
-          35.096,
-          31.5293
-        ],
-        [
-          35.104,
-          31.5293
-        ]
+        {
+          "short": "W3",
+          "agent_id": "water.distribution-load",
+          "name": "Distribution and Load",
+          "state": "active",
+          "last_action": "→ W5: Distribution plan updated (simulated redistribution)",
+          "last_active_at": "2026-12-10T19:44:12+02:00",
+          "responsibilities": [
+            "Own simulated water distribution and zone availability",
+            "Publish time-bounded water.irrigation.availability to A4 (R22, Phase 1)",
+            "Answer water.irrigation.assess from A4 (R22, Phase 2) - assessment, not reservation",
+            "Consume energy.supply.status (E1) and request energy.capacity.assess (E5) (R14)",
+            "Publish zone-level water.consumption.summary to ED1 (R19)",
+            "Plan simulated redistribution only - no physical pump control or power reservation"
+          ],
+          "local_initialized": true,
+          "hub_registered": false,
+          "registered": false,
+          "healthy": true,
+          "counters": {
+            "sent": 11,
+            "received": 4,
+            "tasks_pending": 0,
+            "tasks_completed": 1,
+            "tasks_failed": 0,
+            "errors": 0
+          }
+        },
+        {
+          "short": "W4",
+          "agent_id": "water.maintenance-dispatch",
+          "name": "Maintenance Dispatch",
+          "state": "waiting",
+          "last_action": "HOLD: MR-20261210-001: no valid route (NO_ROUTE)",
+          "last_active_at": "2026-12-10T19:44:12+02:00",
+          "responsibilities": [
+            "Receive verified incidents from W1 and assess repair requirements",
+            "Request road closure review from T2 and repair routes from T5 (R03)",
+            "Track transportation.road.closed / road.reopened events (versioned)",
+            "Request reopening after repair completion or closure expiry",
+            "Maintain maintenance request status; inform W5"
+          ],
+          "local_initialized": true,
+          "hub_registered": false,
+          "registered": false,
+          "healthy": true,
+          "counters": {
+            "sent": 9,
+            "received": 5,
+            "tasks_pending": 0,
+            "tasks_completed": 1,
+            "tasks_failed": 1,
+            "errors": 0
+          }
+        },
+        {
+          "short": "W5",
+          "agent_id": "water.citizen-support",
+          "name": "Citizen Support",
+          "state": "active",
+          "last_action": "← W3: Distribution plan updated (simulated redistribution)",
+          "last_active_at": "2026-12-10T19:44:12+02:00",
+          "responsibilities": [
+            "Receive synthetic citizen reports (no personal data) and classify them",
+            "Ask W1 to match reports against sensor records",
+            "Publish public service status, interruptions and restoration estimates",
+            "Review waste-related reports from B2 (R21 water.report.review) without inferring contamination"
+          ],
+          "local_initialized": true,
+          "hub_registered": false,
+          "registered": false,
+          "healthy": true,
+          "counters": {
+            "sent": 3,
+            "received": 2,
+            "tasks_pending": 0,
+            "tasks_completed": 0,
+            "tasks_failed": 0,
+            "errors": 0
+          }
+        }
       ]
-    },
-    "state": "closed",
-    "road_state_version": 2,
-    "approval_ref": "APR-MOCK-001",
-    "effective_from": "2026-12-10T19:44:12+02:00",
-    "effective_until": "2026-12-10T20:44:12+02:00"
-  },
-  "incident_final_state": {
-    "incident_id": "INC-20261210-W001",
-    "kind": "leak",
-    "asset_id": "PIPE-DEMO-01",
-    "zone_id": "ZONE-DEMO-01",
-    "severity": "major",
-    "status": "verified",
-    "location": {
-      "lat": 31.5302,
-      "lon": 35.1
-    },
-    "detected_by": "water.pressure-flow",
-    "correlation_id": "4be03e2c-d21f-4cdb-b173-f9239a837adb",
-    "detail": {
-      "signature": "leak_signature",
-      "pressure_kpa": 195.0,
-      "flow_lps": 19.0
-    },
-    "created_at": "2026-12-10T19:44:12+02:00",
-    "updated_at": "2026-12-10T19:44:12+02:00"
+    }
   }
 }

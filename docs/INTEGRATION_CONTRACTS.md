@@ -89,18 +89,18 @@ Reason codes used (all from the V3.0 examples): `OK`, `APPROVAL_REQUIRED`, `CONF
 ## Open points
 
 The catalog's 15 payload definitions were checked against §6 of the Shared Technical Reference for field names,
-types, and required and optional groups. The reference's §3 specifies `GET /v1/events?since=` with an `items`
-list and an opaque string `next_cursor`. `HubTransport` accepts that format, and the fake Hub test verifies the
-cursor is reused. The following items remain for contract alignment and joint testing.
+types, and required and optional groups. Fake Hub tests exercise agent registration, Hub-issued incident IDs,
+durable polling checkpoints and the optional scoped webhook from §3.
 
 1. **Joint scenarios** – run the §10 scenarios with the partner teams. The bundled evidence covers local mocks.
-2. **Hub registration and webhook** – §3 calls for registering agents via `POST /v1/agents`. It also specifies an
-   optional `POST /v1/webhook` for pushes. This app has its own `POST /v1/events` webhook and no Hub registration.
-3. **Error and replay handling** – §3 specifies a nested error object and idempotent exact replay at the Hub.
-   The module currently reports duplicates and unauthorised senders at the HTTP level.
-4. **Task updates** – §4 specifies `in_progress`, `waiting`, `failed` and `cancelled` in addition to `completed`.
-   The module currently handles `completed` task results.
-5. **Enumerations** – `category`, `severity`, `quality_state`, `report_state` values beyond those in examples
-   (`leak`, `water_quality`, `minor/major/critical`, `safe/unsafe`, `verified/rejected`).
-6. **Hydrant item shape** – taken from the reference example (`hydrant_id, location, pressure_kpa, observed_at, valid_until`).
-7. **Time zone** – examples use `+02:00`; configurable via `CITY_TZ_OFFSET`.
+2. **Delivery verification** – confirm scoped keys, idempotent incident creation, and push or polling behavior
+   against the Management Hub. A rejected polling item holds the checkpoint and appears in health until reconciled.
+3. **Task delivery** – fake Hub tests exercise the §4 statuses, acknowledgement deadlines, replay, and
+   same-envelope transport retries at 2, 10 and 30 seconds. SQLite retains task and delivery records.
+   Exhausted reply deliveries require reconciliation. The reference specifies an ACK deadline.
+   An acknowledged task stays open until the provider sends a terminal status.
+4. **Validation scope** – runtime checks cover the §5 enumerations, the catalog field sets, observation
+   and window ordering, and WGS84 geometry. The shared GIS registry remains necessary to verify partner-owned
+   identifiers and geographically ambiguous coordinate pairs. The catalog defines `category` as text.
+5. **Hydrant item shape** – the five fields required by §5A are checked on each result item.
+6. **Time zone** – examples use `+02:00`; configurable via `CITY_TZ_OFFSET`.

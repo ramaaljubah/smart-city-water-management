@@ -6,6 +6,7 @@ from datetime import timedelta
 from .. import contracts as K
 from ..clock import clock, parse_time
 from .base import Agent
+from .w2_water_quality import classify_parameter
 
 CITIZEN_CATEGORIES = {"leak", "burst_pipe", "low_pressure", "no_water", "discolored_water", "taste_odor", "other"}
 WASTE_CATEGORIES = {"drainage", "blocked_drain", "waste_near_water"}
@@ -34,17 +35,23 @@ class CitizenSupportAgent(Agent):
         if pii:
             raise ValueError(f"personal data fields are not accepted: {sorted(pii)}")
         category = data.get("category")
-        if category not in CITIZEN_CATEGORIES:
+        if not isinstance(category, str) or category not in CITIZEN_CATEGORIES:
             raise ValueError(f"category must be one of {sorted(CITIZEN_CATEGORIES)}")
-        zone = self.world.zone(data.get("zone_id", ""))
+        zone_id = data.get("zone_id")
+        zone = self.world.zone(zone_id) if isinstance(zone_id, str) else None
         if not zone:
             raise ValueError("unknown zone_id")
-        desc = (data.get("description") or "")[:500]
+        desc = data.get("description")
+        if desc is not None and not isinstance(desc, str):
+            raise ValueError("description must be text")
+        desc = "" if desc is None else desc[:500]
         if K.contains_pii(desc):
             raise ValueError("description appears to contain personal contact data; please remove it")
-        asset_id = data.get("asset_id") or None
-        if asset_id and not self.world.pipe(asset_id):
-            raise ValueError("unknown asset_id")
+        asset_id = data.get("asset_id")
+        if asset_id is not None:
+            pipe = self.world.pipe(asset_id) if isinstance(asset_id, str) else None
+            if not pipe or pipe["zone_id"] != zone["zone_id"]:
+                raise ValueError("asset_id must identify a pipe in the reported zone")
         n = (self.db.scalar("SELECT COUNT(*) FROM reports") or 0) + 1
         report = {"report_id": f"RPT-{clock.now():%Y%m%d}-{n:04d}", "origin": "citizen", "category": category,
                   "zone_id": zone["zone_id"], "asset_id": asset_id, "description": desc, "status": "received",
@@ -67,7 +74,11 @@ class CitizenSupportAgent(Agent):
         elif report["category"] in QUALITY_CATEGORIES:
             zone = self.world.zone(report["zone_id"])
             inc = self.world.open_incident("quality", zone_id=report["zone_id"])
-            if zone["quality_state"] == "unsafe" and inc:
+            values = (self.world.quality_values(self.world.quality_samples(inc["asset_id"]))
+                      if inc and inc["asset_id"] else {})
+            if zone["quality_state"] == "unsafe" and inc and any(
+                classify_parameter(key, value) in ("major", "critical") for key, value in values.items()
+            ):
                 self._apply_outcome(report, {"outcome": "verified", "reason": f"matches W2 alert {inc['incident_id']}",
                                              "evidence": [{"incident_id": inc["incident_id"]}]})
             else:
@@ -117,7 +128,7 @@ class CitizenSupportAgent(Agent):
         zones = []
         for z in self.world.zones():
             zones.append({"zone_id": z["zone_id"], "name": z["name"], "service_state": z["service_state"],
-                          "quality_state": z["quality_state"], "restoration_eta": z["restoration_eta"]})
+                          "quality_state": self.world.zone_quality_state(z), "restoration_eta": z["restoration_eta"]})
         notices = self.db.all("SELECT * FROM service_notices ORDER BY seq DESC LIMIT 30")
         return {"zones": zones, "interruptions": [z for z in zones if z["service_state"] != "normal"], "notices": notices}
 
@@ -138,12 +149,17 @@ class CitizenSupportAgent(Agent):
                         correlation_id=req["correlation_id"])
             return
         self.adapter.provider_ack(req, "W5")
-        infra = [x for x in self.world.pipes() if x["zone_id"] == p["zone_id"]]
-        report_state, reason = ("verified", "OK") if infra else ("rejected", "REJECTED")
+        evidence = next((record for record in self.world.fx["waste_report_evidence"]
+                         if all(record[key] == p[key] for key in ("report_id", "source_ref", "zone_id", "category"))),
+                        None)
+        pipe = self.world.pipe(evidence["asset_id"]) if evidence else None
+        verified = pipe is not None and pipe["zone_id"] == p["zone_id"]
+        report_state, reason = ("verified", "OK") if verified else ("rejected", "REJECTED")
         self.db.insert("reports", {"report_id": p["report_id"], "origin": "waste:B2", "category": p["category"],
                                    "zone_id": p["zone_id"], "asset_id": None, "description": "referred by Waste B2",
-                                   "status": report_state, "classification": "drainage_near_water_infrastructure",
-                                   "reason_code": reason, "evidence": [x["asset_id"] for x in infra],
+                                   "status": report_state,
+                                   "classification": "drainage_near_water_infrastructure" if verified else None,
+                                   "reason_code": reason, "evidence": [pipe["asset_id"]] if verified else [],
                                    "source_ref": p["source_ref"], "task_id": req["task_id"],
                                    "created_at": clock.iso(), "updated_at": clock.iso()}, replace=True)
         self.adapter.provider_result(req, "W5", {"report_id": p["report_id"], "report_state": report_state,

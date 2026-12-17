@@ -62,6 +62,10 @@ class Agent:
     def on_handoff(self, env: dict, context: dict) -> None:  # pragma: no cover - overridden
         pass
 
+    def registration(self) -> dict[str, bool]:
+        confirmed = self.wire_id in getattr(self.adapter.transport, "registered_agents", ())
+        return {"local_initialized": True, "hub_registered": confirmed, "registered": confirmed}
+
     def describe(self) -> dict:
         sent = self.db.scalar("SELECT COUNT(*) FROM messages WHERE source_agent_id=? AND direction='out'", (self.wire_id,))
         keys = sorted({lk.key for lk in K.LINKS if lk.receiver == self.short}) or ["-"]
@@ -71,15 +75,18 @@ class Agent:
             f"(m.message_type IN ('event','task_request') AND m.msg_key IN ({qs})) OR "
             f"m.task_id IN (SELECT task_id FROM tasks WHERE water_agent=? AND role='requester'))",
             (*keys, self.wire_id))
-        received_int = self.db.scalar("SELECT COUNT(*) FROM agent_activity WHERE counterpart=?", (self.wire_id,))
-        pending = self.db.scalar("SELECT COUNT(*) FROM tasks WHERE water_agent=? AND role='requester' AND state IN ('requested','accepted')",
+        received_int = self.db.scalar("SELECT COUNT(*) FROM agent_activity WHERE action='local_handoff' AND counterpart=?",
+                                      (self.wire_id,))
+        pending = self.db.scalar("SELECT COUNT(*) FROM tasks WHERE water_agent=? AND role='requester' "
+                                 "AND state IN ('requested','accepted','in_progress','waiting')",
                                  (self.wire_id,))
         done = self.db.scalar("SELECT COUNT(*) FROM tasks WHERE water_agent=? AND state='completed'", (self.wire_id,))
-        failed = self.db.scalar("SELECT COUNT(*) FROM tasks WHERE water_agent=? AND state IN ('rejected','timeout','failed','stale_result')",
+        failed = self.db.scalar("SELECT COUNT(*) FROM tasks WHERE water_agent=? "
+                                "AND state IN ('rejected','timeout','failed','cancelled','stale_result')",
                                 (self.wire_id,))
         return {"short": self.short, "agent_id": self.wire_id, "name": self.name, "state": self.state,
                 "last_action": self.last_action, "last_active_at": self.last_active_at,
-                "responsibilities": self.responsibilities, "registered": True, "healthy": self.state != "error",
+                "responsibilities": self.responsibilities, **self.registration(), "healthy": self.state != "error",
                 "counters": {"sent": sent, "received": (received_ext or 0) + (received_int or 0),
                              "tasks_pending": pending, "tasks_completed": done, "tasks_failed": failed,
                              "errors": self.errors}}

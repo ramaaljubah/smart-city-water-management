@@ -62,6 +62,9 @@ def test_success_case_assigns_route_and_completes_repair(client, svc):
     assert maintenance["route"]["eta_s"] == 235
     timeline = [step["status"] for step in maintenance["timeline"]]
     assert timeline.index("crew_en_route") < timeline.index("repair_completed") < timeline.index("completed")
+    notes = [step["note"] for step in maintenance["timeline"]]
+    assert notes.index("T2 closure v2 confirmed") < timeline.index("crew_en_route")
+    assert timeline.count("crew_en_route") == 1
     assert maintenance["status"] == "completed"
     assert svc.world.open_incident("leak", asset_id="PIPE-DEMO-01") is None
     assert svc.world.segment("SEG-DEMO-01")["state"] == "open"
@@ -100,6 +103,7 @@ def test_unavailable_case_holds_dispatch_and_blocks_completion(client, svc):
     assert maintenance["reason_code"] == "NO_ROUTE"
     assert maintenance["route"] is None
     assert maintenance["closure_state"] == "closed"
+    assert any(step["note"] == "T2 closure v2 confirmed" for step in maintenance["timeline"])
     assert all(step["status"] not in ("crew_en_route", "repair_completed", "completed")
                for step in maintenance["timeline"])
     assert task(svc, "transportation.road.reopen.request") is None

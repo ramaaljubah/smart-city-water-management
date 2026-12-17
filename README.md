@@ -5,7 +5,7 @@
 > نظام إدارة المياه الذكي — نسخة أولية شغّالة: واجهة أمامية، Backend، قاعدة بيانات وبيانات محاكاة، الوكلاء الخمسة مع التواصل بينهم، وواجهات الربط مع القطاعات الأخرى وفق عقود V3.0.
 
 A working, tested prototype of the Water Management sector: five AI agents (W1–W5) that collaborate through a
-shared integration adapter, all seven cross-sector links (R03, R22, R14, R19, R20, R21 + indirect R09), a REST API,
+shared integration adapter, six direct cross-sector relationships (R03, R22, R14, R19, R20, R21), plus indirect R09 through Emergency, a REST API,
 a SQLite database with synthetic fixtures, the seven assigned crisis scenarios, and a dashboard.
 
 **This is a software simulation.** No real valves, pumps, power reservations or personal data. Partner services are
@@ -58,8 +58,17 @@ simulation time `2026-12-10T19:44:12+02:00`. For `PIPE-DEMO-01` in `ZONE-DEMO-01
 18 L/s and reading 2 is 195 kPa at 19 L/s. The only input difference is `T5.route`.
 
 W1 verifies the leak, W3 assesses distribution, W4 coordinates maintenance, and W5 publishes service updates.
-W2 has no role in either run. Transportation is an external partner, with T2 handling road status and T5
-planning the repair route.
+W2 does not process water quality in these cases. Use the dashboard and network map to review affected assets, then open
+Simulation Lab to reproduce the decisions. The External Partners panel shows messages recorded for each participant.
+
+| Partner | Sector and case responsibility |
+|---|---|
+| T2 Road Status | Transportation and Mobility, R03. Reviews closure and reopening requests and publishes road state. |
+| T5 Transportation Coordination | Transportation and Mobility, R03. Returns a repair route or rejects the request with `NO_ROUTE`. |
+| E1 Energy Monitoring | Energy, R14. Publishes the simulated 15 kW supply status. |
+| E5 Energy Optimization | Energy, R14. Assesses W3?s pump-capacity request. |
+| C1 Intake and Assessment | Emergency and Crisis Response, R20. Receives the verified incident. |
+| A4 Resource Planning | Agriculture and Food Security, R22. Receives updated irrigation availability. |
 
 ### Expected vs actual results
 
@@ -95,32 +104,36 @@ To run a case directly from PowerShell, send the JSON file while the demo server
 Invoke-RestMethod -Method Post -Uri 'http://localhost:8005/api/scenario-cases/run' -ContentType 'application/json' -InFile '.\docs\scenario_cases\scenario_success.json'
 ```
 
-### Recorded Transportation partner message
+### Verification evidence
 
-The [saved positive execution trace](docs/examples/SCN-water-road-01.json#L338-L385) contains inbound message
-`c28959c5-8814-449b-8e98-5677124f8322` from Transportation T5. The V3.0 message is a `task_status` with
-status `completed` for `transportation.route.plan` under `R03`. It supplies `ROUTE-MOCK-002` with
-`eta_s: 235` seconds. Its recorded origin is `local-mock`. W4 uses the completed result to assign the simulated crew.
+The final review run passed **361 tests, with 0 failures and 0 skips**. See the [JUnit report](evidence/pytest_report.xml),
+[passed-test list](evidence/pytest_passed_tests.txt), [integration evidence](evidence/INTEGRATION_TEST_EVIDENCE.md),
+and [built-in scenario results](evidence/scenario_results.json). Chrome verified that both input modes produced
+equivalent requests and outcomes, that both case orders worked, and that valid playback recovered after rejected input.
 
-The current suite passed **170 tests**. See the [JUnit report](evidence/pytest_report.xml) and
-[passed-test list](evidence/pytest_passed_tests.txt). The [Task 1 integration evidence](evidence/INTEGRATION_TEST_EVIDENCE.md)
-covers the built-in scenarios.
+## Technical improvements through Task 13
 
-## What is in Task 1
-
-| Requirement (Task 1) | Status | Where |
-|---|---|---|
-| Frontend | Dashboard, interactive city map, agent activity, integration monitor, citizen portal, crisis simulation, message log | `frontend/` |
-| Backend structure | FastAPI app, service layer, agents, shared adapter, transports | `water_app/` |
-| Database + mock data | SQLite (19 tables); synthetic pipes, zones, tanks, dedicated hydrants, pump, road segments, readings, consumption | `water_app/db.py`, `fixtures/water_fixtures.json` |
-| 5 AI agents + communication | W1–W5 registered with exact IDs; internal hand-offs published as `agent_activity` through the adapter | `water_app/agents/` |
-| Cross-sector APIs | 15 contract directions, TASK request → ACK → result, EVENT publish/consume, validation, idempotency, staleness | `water_app/integration/`, `docs/INTEGRATION_CONTRACTS.md` |
+| Task | Verified change |
+|---|---|
+| 01 | W4 requires recorded crew dispatch and repair evidence before closing an incident. |
+| 02 | Confirmed Hub registration, authoritative incident IDs, persistent polling, readiness, and optional scoped webhooks. |
+| 03 | Persistent task lifecycle with deduplication, timeouts, retries, and recovery. |
+| 04 | V3.0 envelope, payload, identifier, timestamp, and direction validation. |
+| 05 | Dedicated, fresh hydrant measurements for C3 assessments. |
+| 06 | Explicit zero remains distinct from null, missing, unknown, and stale data. |
+| 07 | Dispatch waits for an effective T2 closure and a valid matching route. |
+| 08 | Persistent outbound event delivery with retry and reconciliation. |
+| 09 | Startup and receiver activity use the durable outbox. |
+| 10 | R19 validates every contributor and withholds mixed or incomplete provenance. |
+| 11 | W4 evaluates the final effective road state after processing the entire Hub polling batch. |
+| 12 | Playback labels sender, receiver, startup, and error activity from recorded fields. |
+| 13 | Playback lists external partners and the messages each sent or received. |
 
 ## Architecture
 
 ```
             ┌──────────────── Water module (this repo) ────────────────┐
- Browser ──►│ FastAPI  /api/*  /health  /v1/events (webhook, X-API-Key) │
+ Browser ──►│ FastAPI  /api/*  /health  /v1/webhook (optional push)     │
             │    │                                                      │
             │    ▼                                                      │
             │  W1 Pressure&Flow  W2 Quality  W3 Distribution  W4 Maint. W5 Citizen
@@ -132,16 +145,17 @@ covers the built-in scenarios.
             │                       │                                   │
             │        ┌──────────────┴──────────────┐                    │
             │   MockTransport                 HubTransport              │
-            │   (local partner mocks)   POST /v1/events, /v1/incidents  │
+            │   (local partner mocks)   agents, incidents, events      │
             └────────┼────────────────────────────┼────────────────────┘
                      ▼                            ▼
        T2 T5 E1 E5 A4 ED1 C1 C3 B2 (mock)   Integration Hub → partner teams
 ```
 
 * `INTEGRATION_MODE=mock` (default): partners are in-process mocks that follow the V3.0 contracts exactly.
-* `INTEGRATION_MODE=hub`: messages go to `HUB_URL` (`POST /v1/events`, `POST /v1/incidents`, polling
-  `GET /v1/events?since=`), and partners may also call this module's webhook `POST /v1/events`.
-  Agent code is identical in both modes.
+* `INTEGRATION_MODE=hub`: use the Management-provided `HUB_URL` and scoped `HUB_API_KEY`. Water registers its
+  five agents, uses Hub-issued incident IDs, and stores the polling cursor in SQLite. Polling is available by default.
+  Configure a separate `HUB_WEBHOOK_API_KEY` to enable Hub delivery at `POST /v1/webhook`. Use a persistent
+  Water database in Hub mode to resume polling after restart. [API details](docs/API.md)
 
 ## The five agents
 
@@ -156,7 +170,7 @@ covers the built-in scenarios.
 The implemented and tested internal handoffs are W1→W3, W1→W4, W2→W3, W2→W5, W3→W5, W4→W5, and W5→W1.
 See the [agent reference](docs/AGENTS.md) for details.
 
-## Integration status (honest)
+## Integration status
 
 | Link | Water side | Tested against |
 |---|---|---|
@@ -168,8 +182,8 @@ See the [agent reference](docs/AGENTS.md) for details.
 | R21 Waste | Implemented | Local mock B2 — **joint test pending** |
 | R09 Healthcare | No direct interface (by design: via R20 → R11) | Test asserts no message targets `healthcare` |
 
-Mock results prove that Water's side of each contract behaves correctly. They are **not** evidence of a successful
-partner integration; the UI and every scenario result label them `local-mock`.
+Local mock runs exercise the Water workflows. Fake Hub tests exercise controlled HTTP and recovery behavior.
+Live partner acceptance remains pending.
 
 ## Open points to confirm with Management
 

@@ -1,5 +1,6 @@
 """Shared adapter rules: TASK lifecycle, EVENT publish/consume, and rejection of
 invalid, missing, duplicate, unauthorised and stale messages (via the HTTP webhook)."""
+import json
 from datetime import timedelta
 
 import httpx
@@ -221,7 +222,7 @@ def test_hub_transport_posts_with_api_key_and_polls(monkeypatch, legacy):
         assert request.headers["X-API-Key"] == "secret"
         if request.method == "POST":
             posted.append((request.url.path, request.read()))
-            return httpx.Response(202, json={"accepted": True})
+            return httpx.Response(202, json={"accepted": True, "message_id": json.loads(request.content)["message_id"]})
         cursors.append(request.url.params["since"])
         if legacy:
             events = [{"seq": i, "envelope": msg} for i, msg in enumerate(inbox, start=1)]

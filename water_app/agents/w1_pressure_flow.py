@@ -3,6 +3,7 @@ from __future__ import annotations
 
 from datetime import timedelta
 
+from .. import contracts as K
 from ..clock import clock, parse_time
 from ..config import settings
 from ..world import haversine_m
@@ -32,7 +33,8 @@ class PressureFlowAgent(Agent):
         pipe = self.world.pipe(asset_id)
         if not pipe:
             raise ValueError(f"unknown pipe asset {asset_id}")
-        if not (0 <= pressure_kpa <= 2000 and 0 <= flow_lps <= 1000):
+        if not (K._is_num(pressure_kpa) and K._is_num(flow_lps)
+                and 0 <= pressure_kpa <= 2000 and 0 <= flow_lps <= 1000):
             raise ValueError("reading outside physical sensor range")
         obs = parse_time(observed_at) if observed_at else clock.now()
         self.world.add_reading("pressure_flow", asset_id, pipe["zone_id"],
@@ -52,7 +54,10 @@ class PressureFlowAgent(Agent):
     def evaluate(self, asset_id: str) -> dict:
         pipe = self.world.pipe(asset_id)
         recent = self.world.recent_readings("pressure_flow", asset_id, self.CONSECUTIVE)
-        latest = recent[0]
+        latest = recent[0] if recent else None
+        if self.world.pressure_flow_values(latest) is None:
+            self.decide("NOT_VERIFIED", f"{asset_id}: pressure or flow measurement missing")
+            return {"asset_id": asset_id, "status": "incomplete_reading"}
         if not self.world.is_fresh(latest):
             self.decide("NOT_VERIFIED", f"{asset_id}: reading is stale or from the future")
             return {"asset_id": asset_id, "status": "stale_reading"}
@@ -63,7 +68,8 @@ class PressureFlowAgent(Agent):
             self.mark("idle", f"{asset_id} normal")
             return {"asset_id": asset_id, "status": "normal"}
         consecutive = len(recent) == self.CONSECUTIVE and all(
-            self.world.is_fresh(r) and self.classify(r, pipe) != "normal" for r in recent)
+            self.world.is_fresh(r) and self.world.pressure_flow_values(r) is not None
+            and self.classify(r, pipe) != "normal" for r in recent)
         if not consecutive:
             self.db.update("pipes", "asset_id", asset_id, {"status": "suspected"})
             self.decide("SUSPECTED", f"{asset_id}: {cls}, awaiting confirming reading")
@@ -78,14 +84,16 @@ class PressureFlowAgent(Agent):
         cid = self.new_correlation()
         severity = "critical" if v["pressure_kpa"] < pipe["baseline_kpa"] * 0.4 else "major"
         location = self.world.pipe_midpoint(pipe["asset_id"])
+        hub_incident_id = self.adapter.create_incident(agent="W1", category="water-leak", location=location,
+                                                       correlation_id=cid, scenario_id="SCN-water-road-01")
         incident = self.world.new_incident(kind="leak", asset_id=pipe["asset_id"], zone_id=pipe["zone_id"],
                                            severity=severity, detected_by=self.wire_id, correlation_id=cid,
-                                           location=location, detail={"signature": signature, **v})
+                                           location=location, detail={"signature": signature, **v},
+                                           incident_id=hub_incident_id)
         iid = incident["incident_id"]
         self.db.update("pipes", "asset_id", pipe["asset_id"], {"status": "leak"})
         self.decide("LEAK_VERIFIED", f"{pipe['asset_id']} {signature} ({v['pressure_kpa']} kPa, {v['flow_lps']} L/s)",
                     correlation_id=cid)
-        self.adapter.create_incident(agent="W1", category="water-leak", location=location, correlation_id=cid)
         self.adapter.publish_event(source="W1", key="water.leak.detected", correlation_id=cid, incident_id=iid,
                                    location=location,
                                    payload={"asset_id": pipe["asset_id"], "zone_id": pipe["zone_id"],
@@ -118,7 +126,7 @@ class PressureFlowAgent(Agent):
         evidence = []
         for p in pipes:
             r = self.world.latest_reading("pressure_flow", p["asset_id"])
-            if self.world.is_fresh(r):
+            if self.world.is_fresh(r) and self.world.pressure_flow_values(r) is not None:
                 evidence.append({"asset_id": p["asset_id"], "classification": self.classify(r, p),
                                  "observed_at": r["observed_at"], "reading_id": r["id"]})
         if not evidence:
@@ -134,31 +142,26 @@ class PressureFlowAgent(Agent):
     def on_hydrant_assess(self, req: dict) -> None:
         p = req["payload"]
         point, radius = p["incident_point"], p["radius_m"]
-        if radius <= 0 or radius > 5000:
-            self.adapter.provider_reject(req, "INVALID_INPUT")
-            self.decide("REJECTED", f"hydrant query radius {radius} m out of range", correlation_id=req["correlation_id"])
-            return
         nearby = []
         for h in self.world.hydrants():
-            if not h["dedicated"]:       # only dedicated synthetic hydrant fixtures
+            if not h["dedicated"] or h["status"] != "in_service" or K._check_point(h["location"]):
                 continue
             d = haversine_m(point, h["location"])
             if d <= radius:
-                nearby.append((d, h, self.world.latest_reading("hydrant", h["hydrant_id"])))
-        fresh = [(d, h, r) for d, h, r in nearby if self.world.is_fresh(r)]
+                nearby.append((d, self.world.hydrant_observation(h)))
+        fresh = [(distance, observation) for distance, observation in nearby
+                 if self.world.is_hydrant_fresh(observation)]
         if nearby and not fresh:
             self.adapter.provider_reject(req, "STALE_DATA")
-            self.decide("STALE_DATA", f"{len(nearby)} hydrant(s) in radius, none with fresh pressure",
+            self.decide("STALE_DATA", f"{len(nearby)} hydrant(s) in radius, none with valid fresh pressure",
                         correlation_id=req["correlation_id"])
             return
         self.adapter.provider_ack(req, "W1")
         fresh.sort(key=lambda x: x[0])
-        hydrants = [{"hydrant_id": h["hydrant_id"], "location": h["location"],
-                     "pressure_kpa": r["values_json"]["pressure_kpa"], "observed_at": r["observed_at"],
-                     "valid_until": r["valid_until"]} for _, h, r in fresh]
+        hydrants = [observation for _, observation in fresh]
         now = clock.now()
-        observed_at = min((x["observed_at"] for x in hydrants), default=clock.iso(now))
-        valid_until = min((x["valid_until"] for x in hydrants),
+        observed_at = min((x["observed_at"] for x in hydrants), key=parse_time, default=clock.iso(now))
+        valid_until = min((x["valid_until"] for x in hydrants), key=parse_time,
                           default=clock.iso(now + timedelta(seconds=settings.freshness_seconds)))
         self.adapter.provider_result(req, "W1", {"hydrants": hydrants, "observed_at": observed_at,
                                                  "valid_until": valid_until,

@@ -2,115 +2,18 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "water/energy.capacity.assess.schema.json",
   "title": "energy.capacity.assess",
-  "description": "TASK W3/A4 -> E5 (R14). Source: V3.0 payload catalog (Shared Technical Reference \u00a76).",
-  "$defs": {
-    "Point": {
-      "type": "object",
-      "required": [
-        "lat",
-        "lon"
-      ],
-      "properties": {
-        "lat": {
-          "type": "number",
-          "minimum": -90,
-          "maximum": 90
-        },
-        "lon": {
-          "type": "number",
-          "minimum": -180,
-          "maximum": 180
-        }
-      }
-    },
-    "LineString": {
-      "type": "object",
-      "required": [
-        "type",
-        "coordinates"
-      ],
-      "properties": {
-        "type": {
-          "const": "LineString"
-        },
-        "coordinates": {
-          "type": "array",
-          "minItems": 2,
-          "items": {
-            "type": "array",
-            "minItems": 2,
-            "maxItems": 2,
-            "items": {
-              "type": "number"
-            }
-          }
-        }
-      }
-    },
-    "Stop": {
-      "type": "object",
-      "required": [
-        "stop_id",
-        "lat",
-        "lon"
-      ],
-      "properties": {
-        "stop_id": {
-          "type": "string"
-        },
-        "lat": {
-          "type": "number"
-        },
-        "lon": {
-          "type": "number"
-        }
-      }
-    },
-    "Hydrant": {
-      "type": "object",
-      "required": [
-        "hydrant_id",
-        "location",
-        "pressure_kpa",
-        "observed_at",
-        "valid_until"
-      ],
-      "properties": {
-        "hydrant_id": {
-          "type": "string",
-          "minLength": 1
-        },
-        "location": {
-          "$ref": "#/$defs/Point"
-        },
-        "pressure_kpa": {
-          "type": "number"
-        },
-        "observed_at": {
-          "type": "string",
-          "format": "date-time",
-          "description": "ISO-8601 with UTC offset"
-        },
-        "valid_until": {
-          "type": "string",
-          "format": "date-time",
-          "description": "ISO-8601 with UTC offset"
-        }
-      },
-      "description": "Shape taken from the V3.0 reference example for water.hydrant.assess"
-    }
-  },
+  "$defs": {},
   "oneOf": [
     {
-      "title": "task_request.payload",
+      "title": "Task request payload",
       "type": "object",
       "required": [
+        "task_type",
         "facility_id",
         "asset_id",
         "required_kw",
         "window_start",
-        "window_end",
-        "task_type"
+        "window_end"
       ],
       "properties": {
         "task_type": {
@@ -118,36 +21,38 @@
         },
         "facility_id": {
           "type": "string",
-          "minLength": 1
+          "pattern": "\\S"
         },
         "asset_id": {
           "type": "string",
-          "minLength": 1
+          "pattern": "\\S"
         },
         "required_kw": {
-          "type": "number"
+          "type": "number",
+          "minimum": 0
         },
         "window_start": {
           "type": "string",
-          "format": "date-time",
-          "description": "ISO-8601 with UTC offset"
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(?:\\.[0-9]+)?(?:Z|[+-](?:[01][0-9]|2[0-3]):[0-5][0-9])$",
+          "format": "date-time"
         },
         "window_end": {
           "type": "string",
-          "format": "date-time",
-          "description": "ISO-8601 with UTC offset"
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(?:\\.[0-9]+)?(?:Z|[+-](?:[01][0-9]|2[0-3]):[0-5][0-9])$",
+          "format": "date-time"
         }
-      }
+      },
+      "additionalProperties": false
     },
     {
-      "title": "task_status(completed).payload",
+      "title": "Completed task payload",
       "type": "object",
       "required": [
+        "task_type",
         "capacity_state",
         "available_kw",
         "valid_until",
-        "source_ref",
-        "task_type"
+        "source_ref"
       ],
       "properties": {
         "task_type": {
@@ -155,24 +60,71 @@
         },
         "capacity_state": {
           "type": "string",
-          "minLength": 1
+          "pattern": "\\S",
+          "enum": [
+            "available",
+            "insufficient",
+            "unknown"
+          ]
         },
         "available_kw": {
           "type": [
             "number",
             "null"
-          ]
+          ],
+          "minimum": 0
         },
         "valid_until": {
           "type": "string",
-          "format": "date-time",
-          "description": "ISO-8601 with UTC offset"
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(?:\\.[0-9]+)?(?:Z|[+-](?:[01][0-9]|2[0-3]):[0-5][0-9])$",
+          "format": "date-time"
         },
         "source_ref": {
           "type": "string",
-          "minLength": 1
+          "pattern": "\\S"
         }
-      }
+      },
+      "additionalProperties": false
+    },
+    {
+      "title": "Accepted acknowledgement or progress payload",
+      "type": "object",
+      "required": [
+        "task_type"
+      ],
+      "properties": {
+        "task_type": {
+          "const": "energy.capacity.assess"
+        }
+      },
+      "additionalProperties": false
+    },
+    {
+      "title": "Rejected acknowledgement or failure payload",
+      "type": "object",
+      "required": [
+        "task_type",
+        "reason_code"
+      ],
+      "properties": {
+        "task_type": {
+          "const": "energy.capacity.assess"
+        },
+        "reason_code": {
+          "enum": [
+            "APPROVAL_REQUIRED",
+            "CONFLICT",
+            "INSUFFICIENT_CAPACITY",
+            "INVALID_INPUT",
+            "NO_ROUTE",
+            "REJECTED",
+            "SERVICE_UNAVAILABLE",
+            "STALE_DATA",
+            "TIMEOUT"
+          ]
+        }
+      },
+      "additionalProperties": false
     }
   ]
 }

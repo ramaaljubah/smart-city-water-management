@@ -47,7 +47,7 @@ def test_w1_hydrant_assess_uses_only_hydrant_sensors(svc):
     hyd = t["result"]["payload"]["hydrants"]
     hydrant_ids = {h["hydrant_id"] for h in svc.world.hydrants()}
     assert hyd and all(h["hydrant_id"] in hydrant_ids for h in hyd)
-    assert all(h["pressure_kpa"] in (350, 340) for h in hyd)
+    assert [(h["hydrant_id"], h["pressure_kpa"]) for h in hyd] == [("HYD-DEMO-01", 200)]
 
 
 def test_w1_hydrant_stale_gives_stale_data(svc):
@@ -145,7 +145,8 @@ def test_w4_ignores_stale_road_version(svc):
     assert svc.world.segment("SEG-DEMO-01")["road_state_version"] == 2
     old = envelope(svc, source="T2", key="transportation.road.closed", message_type="event", payload={
         "segment_id": "SEG-DEMO-01", "effective_from": clock.iso(), "road_state_version": 1,
-        "approval_ref": "APR-OLD", "effective_until": clock.iso(clock.now() + timedelta(minutes=5))})
+        "approval_ref": "APR-OLD", "effective_until": clock.iso(clock.now() + timedelta(minutes=5))},
+        location={"lat": 31.53, "lon": 35.10})
     assert svc.adapter.receive(old)["http_status"] == 202
     assert svc.world.segment("SEG-DEMO-01")["road_state_version"] == 2
 

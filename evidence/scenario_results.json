@@ -7,7 +7,7 @@
       {
         "name": "W1 verified leak after 2 consecutive abnormal readings",
         "passed": true,
-        "detail": "{'asset_id': 'PIPE-DEMO-01', 'status': 'leak_verified', 'incident_id': 'INC-20261210-W001', 'correlation_id': '758d5638-f6d0-4906-a97d-93e9a1234f4b'}"
+        "detail": "{'asset_id': 'PIPE-DEMO-01', 'status': 'leak_verified', 'incident_id': 'INC-20261217-W001', 'correlation_id': 'a8d83e51-420a-44bd-9980-00bb812afc50'}"
       },
       {
         "name": "water.leak.detected published to platform",
@@ -75,7 +75,6 @@
         "detail": ""
       }
     ],
-    "finished_at": "2026-12-10T19:44:12+02:00",
     "evidence": "local-mock (not a joint partner test)"
   },
   {
@@ -86,7 +85,7 @@
       {
         "name": "W1 verified leak after 2 consecutive abnormal readings",
         "passed": true,
-        "detail": "{'asset_id': 'PIPE-DEMO-01', 'status': 'leak_verified', 'incident_id': 'INC-20261210-W001', 'correlation_id': '14e7be1b-96f5-4013-a7fd-4f55a4dbb9da'}"
+        "detail": "{'asset_id': 'PIPE-DEMO-01', 'status': 'leak_verified', 'incident_id': 'INC-20261217-W001', 'correlation_id': '26d88c5a-c261-4f33-9626-d7965360b506'}"
       },
       {
         "name": "water.leak.detected published to platform",
@@ -119,7 +118,6 @@
         "detail": "E1 supply status is expired"
       }
     ],
-    "finished_at": "2026-12-10T19:55:12+02:00",
     "evidence": "local-mock (not a joint partner test)"
   },
   {
@@ -145,7 +143,7 @@
       {
         "name": "12 m3 request -> available_m3 = 8 (limit to 8 or hold)",
         "passed": true,
-        "detail": "{'task_type': 'water.irrigation.assess', 'zone_id': 'ZONE-DEMO-01', 'available_m3': 8.0, 'quality_state': 'safe', 'window_start': '2026-12-10T19:44:12+02:00', 'window_end': '2026-12-10T20:36:12+02:00', 'valid_until': '2026-12-10T19:54:12+02:00', 'source_ref': 'FIX-WATER-01'}"
+        "detail": "{'zone_id': 'ZONE-DEMO-01', 'available_m3': 8.0, 'quality_state': 'safe', 'window_start': '2026-12-17T21:35:07+02:00', 'window_end': '2026-12-17T22:27:07+02:00', 'valid_until': '2026-12-17T21:45:07+02:00', 'source_ref': 'FIX-WATER-01', 'task_type': 'water.irrigation.assess'}"
       },
       {
         "name": "No reservation: zone availability unchanged",
@@ -153,7 +151,6 @@
         "detail": ""
       }
     ],
-    "finished_at": "2026-12-10T19:44:12+02:00",
     "evidence": "local-mock (not a joint partner test)"
   },
   {
@@ -174,7 +171,7 @@
       {
         "name": "Unsafe quality -> available_m3 null, quality_state unsafe (HOLD)",
         "passed": true,
-        "detail": "{'task_type': 'water.irrigation.assess', 'zone_id': 'ZONE-DEMO-01', 'available_m3': None, 'quality_state': 'unsafe', 'window_start': '2026-12-10T19:44:12+02:00', 'window_end': '2026-12-10T20:36:12+02:00', 'valid_until': '2026-12-10T19:54:12+02:00', 'source_ref': 'FIX-WATER-01'}"
+        "detail": "{'zone_id': 'ZONE-DEMO-01', 'available_m3': None, 'quality_state': 'unsafe', 'window_start': '2026-12-17T21:35:07+02:00', 'window_end': '2026-12-17T22:27:07+02:00', 'valid_until': '2026-12-17T21:45:07+02:00', 'source_ref': 'FIX-WATER-01', 'task_type': 'water.irrigation.assess'}"
       },
       {
         "name": "Expired availability -> rejected STALE_DATA",
@@ -182,7 +179,6 @@
         "detail": "rejected STALE_DATA"
       }
     ],
-    "finished_at": "2026-12-10T19:59:12+02:00",
     "evidence": "local-mock (not a joint partner test)"
   },
   {
@@ -196,9 +192,14 @@
         "detail": ""
       },
       {
-        "name": "Returns dedicated fixture hydrants within 200 m",
+        "name": "Shared fixture returns HYD-DEMO-01 within 200 m",
         "passed": true,
-        "detail": "['HYD-DEMO-01', 'HYD-DEMO-02']"
+        "detail": "['HYD-DEMO-01']"
+      },
+      {
+        "name": "Shared hydrant reports the reference point and 200 kPa",
+        "passed": true,
+        "detail": ""
       },
       {
         "name": "Hydrant pressure comes from hydrant sensors, not pipe pressure",
@@ -211,7 +212,6 @@
         "detail": ""
       }
     ],
-    "finished_at": "2026-12-10T19:44:12+02:00",
     "evidence": "local-mock (not a joint partner test)"
   },
   {
@@ -235,7 +235,6 @@
         "detail": ""
       }
     ],
-    "finished_at": "2026-12-10T19:59:12+02:00",
     "evidence": "local-mock (not a joint partner test)"
   },
   {
@@ -246,7 +245,7 @@
       {
         "name": "W2 classified turbidity 8 NTU as major alert",
         "passed": true,
-        "detail": "{'asset_id': 'PIPE-DEMO-01', 'status': 'alert', 'severity': 'major', 'incident_id': 'INC-20261210-W001', 'correlation_id': 'addaefd0-cf2c-4961-9a50-81790df54889'}"
+        "detail": "{'asset_id': 'PIPE-DEMO-01', 'status': 'alert', 'severity': 'major', 'incident_id': 'INC-20261217-W001', 'correlation_id': 'a7e0a099-4588-427e-96b6-06eefb706d1a'}"
       },
       {
         "name": "water.quality.alert sent to C1 (R20)",
@@ -274,7 +273,6 @@
         "detail": ""
       }
     ],
-    "finished_at": "2026-12-10T19:44:12+02:00",
     "evidence": "local-mock (not a joint partner test)"
   },
   {
@@ -298,7 +296,6 @@
         "detail": ""
       }
     ],
-    "finished_at": "2026-12-10T19:44:12+02:00",
     "evidence": "local-mock (not a joint partner test)"
   },
   {
@@ -314,7 +311,7 @@
       {
         "name": "Report verified with reason OK",
         "passed": true,
-        "detail": "{'task_type': 'water.report.review', 'report_id': 'REPORT-DEMO-01', 'report_state': 'verified', 'reason_code': 'OK'}"
+        "detail": "{'report_id': 'REPORT-DEMO-01', 'report_state': 'verified', 'reason_code': 'OK', 'task_type': 'water.report.review'}"
       },
       {
         "name": "W5 -> W1 sensor match hand-off recorded",
@@ -327,7 +324,6 @@
         "detail": ""
       }
     ],
-    "finished_at": "2026-12-10T19:44:12+02:00",
     "evidence": "local-mock (not a joint partner test)"
   },
   {
@@ -351,7 +347,6 @@
         "detail": ""
       }
     ],
-    "finished_at": "2026-12-10T19:44:12+02:00",
     "evidence": "local-mock (not a joint partner test)"
   },
   {
@@ -380,7 +375,6 @@
         "detail": ""
       }
     ],
-    "finished_at": "2026-12-10T19:44:12+02:00",
     "evidence": "local-mock (not a joint partner test)"
   },
   {
@@ -414,7 +408,6 @@
         "detail": ""
       }
     ],
-    "finished_at": "2026-12-10T19:55:12+02:00",
     "evidence": "local-mock (not a joint partner test)"
   },
   {
@@ -438,7 +431,6 @@
         "detail": ""
       }
     ],
-    "finished_at": "2026-12-10T19:44:12+02:00",
     "evidence": "local-mock (not a joint partner test)"
   },
   {
@@ -452,7 +444,6 @@
         "detail": ""
       }
     ],
-    "finished_at": "2026-12-10T19:44:12+02:00",
     "evidence": "local-mock (not a joint partner test)"
   }
 ]

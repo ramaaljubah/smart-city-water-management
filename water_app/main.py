@@ -3,7 +3,8 @@ from __future__ import annotations
 
 from contextlib import asynccontextmanager
 from pathlib import Path
-from typing import Any, Optional
+from secrets import compare_digest
+from typing import Annotated, Any, Optional
 
 from fastapi import APIRouter, FastAPI, Header, HTTPException, Query, Request
 from fastapi.exceptions import RequestValidationError
@@ -11,11 +12,13 @@ from fastapi.responses import FileResponse, JSONResponse
 from fastapi.routing import APIRoute
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
+from starlette.concurrency import run_in_threadpool
 
 from . import contracts as K
 from .clock import clock
 from .config import settings
 from .integration.adapter import Rejection
+from .integration.transports import HubTransport
 from .scenario_cases import ScenarioCase, run_scenario_case
 from .scenarios import SCENARIOS, run_scenario, simulate_repair
 from .service import WaterService
@@ -23,27 +26,40 @@ from .service import WaterService
 FRONTEND = Path(__file__).resolve().parent.parent / "frontend"
 
 
+def integration_error(status_code: int, code: str, message: str, message_id: str | None = None,
+                      **fields) -> JSONResponse:
+    error = {"code": code, "message": message, "details": {}}
+    if message_id:
+        error["message_id"] = message_id
+    return JSONResponse({**fields, "error": error}, status_code)
+
+
+def matches_key(provided: str | None, expected: str) -> bool:
+    return provided is not None and compare_digest(provided.encode(), expected.encode())
+
+
 class PressureFlowIn(BaseModel):
     asset_id: str
-    pressure_kpa: float
-    flow_lps: float
+    pressure_kpa: float = Field(strict=True, allow_inf_nan=False)
+    flow_lps: float = Field(strict=True, allow_inf_nan=False)
     observed_at: Optional[str] = None
 
 
 class QualityIn(BaseModel):
     asset_id: str
-    values: dict[str, float]
+    values: dict[str, Annotated[float, Field(strict=True, allow_inf_nan=False)]]
     observed_at: Optional[str] = None
 
 
 class HydrantIn(BaseModel):
+    model_config = {"extra": "forbid"}
     hydrant_id: str
-    pressure_kpa: float = Field(ge=0, le=2000)
+    pressure_kpa: float = Field(ge=0, strict=True, allow_inf_nan=False)
 
 
 class AvailabilityIn(BaseModel):
     zone_id: str
-    available_m3: Optional[float] = None
+    available_m3: Optional[Annotated[float, Field(ge=0, strict=True, allow_inf_nan=False)]] = None
 
 
 class ZoneIn(BaseModel):
@@ -59,7 +75,7 @@ class PolicyIn(BaseModel):
 
 
 class SupplyIn(BaseModel):
-    available_kw: Optional[float] = 15
+    available_kw: Optional[Annotated[float, Field(ge=0, strict=True, allow_inf_nan=False)]] = None
     supply_state: str = "available"
     valid_minutes: int = 10
     observed_offset_minutes: int = 0
@@ -103,40 +119,87 @@ def create_app(service: WaterService | None = None) -> FastAPI:
     @asynccontextmanager
     async def lifespan(_app):
         svc.start()
-        yield
-        if hasattr(svc.transport, "stop"):
-            svc.transport.stop()
+        try:
+            yield
+        finally:
+            if isinstance(svc.transport, HubTransport):
+                svc.transport.stop()
 
     app = FastAPI(title="Smart City - Water Management Module", version="0.1.0", lifespan=lifespan,
                   description="Five Water agents (W1-W5) and the V3.0 cross-sector contracts. Simulation only.")
     app.state.svc = svc
+
+    @app.exception_handler(Rejection)
+    async def integration_rejection(_request: Request, exc: Rejection):
+        return integration_error(exc.http_status, exc.reason_code, exc.detail)
 
     def guard(fn, *a, **kw):
         with svc.lock:
             try:
                 return fn(*a, **kw)
             except Rejection as r:
+                if svc.mode == "hub" and r.http_status == 503:
+                    raise
                 raise HTTPException(r.http_status, {"error": r.reason_code, "detail": r.detail})
             except (ValueError, KeyError) as e:
                 raise HTTPException(400, {"error": "INVALID_INPUT", "detail": str(e)})
 
     # -------------------------------------------------------------- platform contract
-    @app.get("/health", tags=["platform"])
+    @app.get("/health", tags=["platform"], responses={503: {"description": "Module unavailable"}})
     def health():
-        return svc.health()
+        report = svc.health()
+        if report["status"] == "ok":
+            return report
+        return integration_error(503, "SERVICE_UNAVAILABLE", "The Water module is not ready.", **report)
 
     @app.post("/v1/events", tags=["platform"], status_code=202)
     async def inbound(request: Request, x_api_key: Optional[str] = Header(default=None)):
-        """Webhook for envelopes addressed to water (also used by the Hub). 202 = stored, not task success."""
-        if x_api_key not in settings.inbound_api_keys:
+        """Legacy envelope receiver with the existing response format."""
+        transport = svc.transport
+        if isinstance(transport, HubTransport):
+            keys = [key for key in settings.inbound_api_keys
+                    if key not in ("dev-water-key", transport.api_key, settings.hub_webhook_api_key)]
+        else:
+            keys = settings.inbound_api_keys
+        if not any(matches_key(x_api_key, key) for key in keys):
             return JSONResponse({"accepted": False, "error": "UNAUTHORIZED", "detail": "invalid X-API-Key"}, 401)
         try:
             env = await request.json()
         except Exception:
             return JSONResponse({"accepted": False, "error": "INVALID_INPUT", "detail": "body is not JSON"}, 400)
-        with svc.lock:
-            receipt = svc.adapter.receive(env, origin="webhook")
+        if isinstance(transport, HubTransport):
+            receipt = await run_in_threadpool(transport.receive, env, origin="webhook")
+        else:
+            with svc.lock:
+                receipt = svc.adapter.receive(env, origin="webhook")
         return JSONResponse(receipt, receipt["http_status"])
+
+    @app.post("/v1/webhook", tags=["platform"])
+    async def webhook(request: Request, x_api_key: Optional[str] = Header(default=None)):
+        """Optionally receive scoped Hub deliveries with the V3.0 receipt."""
+        transport = svc.transport
+        key = settings.hub_webhook_api_key
+        if (not isinstance(transport, HubTransport) or not key
+                or key in ("dev-water-key", transport.api_key) or key in settings.inbound_api_keys):
+            return integration_error(404, "NOT_FOUND", "Hub webhook delivery is disabled.")
+        if not matches_key(x_api_key, key):
+            return integration_error(401, "UNAUTHORIZED", "Invalid webhook delivery key.")
+        try:
+            env = await request.json()
+        except ValueError:
+            return integration_error(400, "INVALID_MESSAGE", "The request body must be JSON.")
+        receipt = await run_in_threadpool(transport.receive, env, origin="webhook")
+        if receipt["accepted"]:
+            return {"message_id": receipt["message_id"], "received": True}
+        message_id = env.get("message_id") if isinstance(env, dict) else None
+        status = receipt["http_status"]
+        if status in (400, 422):
+            code = "INVALID_MESSAGE"
+            status = 400
+        else:
+            code = receipt["error"]
+        return integration_error(status, code, receipt["detail"],
+                                 message_id if isinstance(message_id, str) else None)
 
     # -------------------------------------------------------------- read models
     @app.get("/api/state", tags=["dashboard"])
@@ -169,7 +232,10 @@ def create_app(service: WaterService | None = None) -> FastAPI:
             sql += " AND channel=?"
             params.append(channel)
         with svc.lock:
-            return svc.db.all(sql + " ORDER BY seq DESC LIMIT ?", [*params, limit])
+            rows = svc.db.all(sql + " ORDER BY seq DESC LIMIT ?", [*params, limit])
+            if isinstance(svc.transport, HubTransport):
+                svc.transport.add_event_delivery_status(rows)
+            return rows
 
     @app.get("/api/activity", tags=["logs"])
     def activity(limit: int = Query(100, le=500)):
@@ -217,18 +283,12 @@ def create_app(service: WaterService | None = None) -> FastAPI:
 
     @app.post("/api/sensors/hydrant", tags=["W1 pressure-flow"])
     def hydrant(body: HydrantIn):
-        def _do():
-            h = next((x for x in svc.world.hydrants() if x["hydrant_id"] == body.hydrant_id), None)
-            if not h:
-                raise ValueError("unknown hydrant")
-            return svc.world.add_reading("hydrant", h["hydrant_id"], h["zone_id"], {"pressure_kpa": body.pressure_kpa},
-                                         source_ref=svc.world.fx["source_refs"]["hydrants"])
-        return guard(_do)
+        return guard(svc.world.record_hydrant_pressure, body.hydrant_id, body.pressure_kpa)
 
     # -------------------------------------------------------------- W3
     @app.post("/api/w3/irrigation-availability", tags=["W3 distribution-load"])
     def availability(body: AvailabilityIn):
-        if body.available_m3 is None:
+        if "available_m3" not in body.model_fields_set:
             return guard(svc.w3.publish_irrigation_availability, body.zone_id)
         return guard(svc.w3.set_availability, body.zone_id, body.available_m3)
 
@@ -296,6 +356,7 @@ def create_app(service: WaterService | None = None) -> FastAPI:
 
     @app.post("/api/scenarios/{scenario_id}/run", tags=["simulation"])
     def run(scenario_id: str, variant: str = "positive"):
+        mock_only("Built-in scenarios require local mock mode.")
         try:
             return run_scenario(svc, scenario_id, variant)
         except KeyError:
@@ -313,15 +374,16 @@ def create_app(service: WaterService | None = None) -> FastAPI:
 
     @app.post("/api/simulation/reset", tags=["simulation"])
     def reset():
+        mock_only("Simulation reset requires local mock mode.")
         with svc.lock:
             clock.reset()
             svc.reset()
         return {"reset": True, "time": clock.iso()}
 
     # -------------------------------------------------------------- local partner mocks (mock mode only)
-    def mock_only():
+    def mock_only(detail: str = "partner mocks are disabled in hub mode"):
         if svc.mode != "mock":
-            raise HTTPException(409, "partner mocks are disabled in hub mode")
+            raise HTTPException(409, detail)
 
     @app.get("/api/mock/status", tags=["local mocks"])
     def mock_status():
@@ -335,14 +397,20 @@ def create_app(service: WaterService | None = None) -> FastAPI:
             unknown = set(body.values) - set(svc.partners.policy)
             if unknown:
                 raise HTTPException(400, f"unknown policy keys {sorted(unknown)}")
+            if "E5.available_kw" in body.values:
+                available = body.values["E5.available_kw"]
+                if available is not None and (not K._is_num(available) or available < 0):
+                    raise HTTPException(400, "E5.available_kw must be finite and nonnegative or null")
+            if "E5.source_state" in body.values and body.values["E5.source_state"] not in (
+                    "valid", "expired", "unknown", "unavailable"):
+                raise HTTPException(400, "Unknown E5 source state")
             svc.partners.policy.update(body.values)
             return svc.partners.policy.copy()
 
     @app.post("/api/mock/e1/supply-status", tags=["local mocks"])
     def mock_e1(body: SupplyIn):
         mock_only()
-        return guard(svc.partners.e1_publish_supply, available_kw=body.available_kw, supply_state=body.supply_state,
-                     valid_minutes=body.valid_minutes, observed_offset_minutes=body.observed_offset_minutes)
+        return guard(svc.partners.e1_publish_supply, **body.model_dump(exclude_unset=True))
 
     @app.post("/api/mock/c3/hydrant-assess", tags=["local mocks"])
     def mock_c3(body: HydrantAssessIn):

@@ -6,8 +6,19 @@ Base URL: `http://localhost:8005`. Interactive OpenAPI docs: `/docs` (machine-re
 
 | Method | Path | Purpose |
 |---|---|---|
-| GET | `/health` | Module health, five registered agent IDs, mode, transport status, enabled links |
-| POST | `/v1/events` | Webhook for V3.0 envelopes addressed to `water` (header `X-API-Key`). `202` = stored, not task success |
+| GET | `/health` | Readiness, V3.0 version, clock, local agent initialization, Hub registration and polling status |
+| POST | `/v1/webhook` | Optional V3.0 Hub push endpoint secured by the scoped delivery key |
+| POST | `/v1/events` | Legacy Water receiver with its existing keyed API and HTTP 202 receipt |
+
+`GET /health` returns 200 when ready and 503 with a standard error while the database or Hub integration is
+unavailable. In Hub mode, readiness requires confirmation of all five registrations and successful polling.
+Agent views expose `local_initialized` and `hub_registered`. The legacy `registered` field mirrors `hub_registered`.
+
+Set `HUB_WEBHOOK_API_KEY` in Hub mode to enable `POST /v1/webhook`. Supply the delivery key in `X-API-Key`.
+It must differ from the outbound Hub key and any legacy receiver keys. The webhook returns HTTP 200 with
+`{"message_id":"…","received":true}` after durable processing. Exact replay returns the same receipt. Conflicting
+content for an existing ID returns 409. Errors use `{"error":{"code":"…","message":"…","details":{}}}`
+with `message_id` inside `error` when available. Polling remains available with webhook delivery enabled.
 
 `POST /v1/events` responses: `202 {accepted:true}` · `400 INVALID_INPUT` (envelope) · `401 UNAUTHORIZED` (key) ·
 `403 UNAUTHORIZED` (direction/sender/R ID/disabled link) · `409 DUPLICATE` / `CONFLICT` · `422 INVALID_INPUT` /
@@ -37,6 +48,24 @@ curl -X POST localhost:8005/v1/events -H 'X-API-Key: dev-water-key' -H 'Content-
 | GET | `/api/incidents` | Incidents |
 | GET | `/api/integrations` | Per-link status, task states, partner outcomes, evidence label, scenario runs |
 | GET | `/api/contracts` | Contract catalog and directions served by this module |
+
+In Hub mode, the `accepted` flag for an outbound event or agent activity in `/api/messages` records local validation. Its `delivery`
+object records `queued`, `sending`, `retry`, `accepted`, or `failed`, along with attempts, timestamps, HTTP
+status, and the last failure. `delivery.status` becomes `accepted` after a matching HTTP 202 Hub receipt.
+Older messages without a delivery record have `delivery: null`.
+`/health` includes counts by delivery status under `transport.event_delivery`, independently of polling readiness.
+
+`/api/activity` records startup once per agent in the local database. For a handoff or inbound envelope,
+the receiving activity's `related_message_id` identifies the original message. Activity and task status
+are separate. The `task_id` in a receiving activity links to the associated task when one exists.
+
+Transient failures retry the original envelope after 2, 10, and 30 seconds. A valid `Retry-After` can delay a
+scheduled retry. After resolving the cause of a failed delivery, use the same Hub configuration and SQLite
+path as the running service to requeue the original message ID. Its poller will send it again.
+
+```powershell
+python -B -c "import sys; from water_app.service import WaterService; WaterService(mode='hub').transport.requeue_event(sys.argv[1])" '<message_id>'
+```
 
 ## Synthetic sensors and agent actions
 
@@ -75,4 +104,4 @@ curl -X POST localhost:8005/v1/events -H 'X-API-Key: dev-water-key' -H 'Content-
 | POST | `/api/mock/a4/irrigation-assess` | A4 → W3 task |
 | POST | `/api/mock/b2/report-review` | B2 → W5 task |
 
-Mock endpoints return `409` in hub mode.
+The synthetic run and reset endpoints return HTTP 409 in Hub mode to protect persisted delivery state.
