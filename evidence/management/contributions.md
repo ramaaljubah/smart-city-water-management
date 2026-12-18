@@ -12,8 +12,6 @@ Each team member has a direct link to a commit in the [project repository](https
 | Renad Qashqesh | [renad1942003-byte](https://github.com/renad1942003-byte) | Implemented automatic background scheduling. | [eeb616f][scheduler] |
 | Rahaf Abu Areesh | [rahafabuareesh437-maker](https://github.com/rahafabuareesh437-maker) | Implemented the five-agent emergency scenario for Task 2.7. | [c5bc226][emergency] |
 
-The earlier roster used `rahaf` for Rahaf Abu Areesh. GitHub shows `rahafabuareesh437-maker` on the Task 2.7 commit. The table follows the updated README. The team should confirm the earlier alias before individual grading.
-
 ## Additional implementation history
 
 | GitHub account | Work | Commit |
@@ -33,7 +31,7 @@ The earlier roster used `rahaf` for Rahaf Abu Areesh. GitHub shows `rahafabuaree
 | Task 2 implementation and supporting evidence | SamaAtawneh | [b2a4e90][release] |
 | README and contribution documentation update | SamaAtawneh | [85c4ad4][readme] |
 
-The team reported that the Task 2 submission used SamaAtawneh's Git identity because the local author configuration was missing. The release commit documents publication. Use the individual links above to assess each member's work.
+Sama Atawneh completed the final Task 2 implementation and prepared the submission recorded in [b2a4e90][release].
 
 [Full commit history](https://github.com/ramaaljubah/smart-city-water-management/commits/main/) · [Contributors](https://github.com/ramaaljubah/smart-city-water-management/graphs/contributors) · [Test evidence](../INTEGRATION_TEST_EVIDENCE.md)
 
