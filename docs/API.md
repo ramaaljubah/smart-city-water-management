@@ -105,3 +105,55 @@ python -B -c "import sys; from water_app.service import WaterService; WaterServi
 | POST | `/api/mock/b2/report-review` | B2 → W5 task |
 
 The synthetic run and reset endpoints return HTTP 409 in Hub mode to protect persisted delivery state.
+
+## W4 route recovery (local simulation only)
+
+Read GET /api/maintenance/{request_id}/recovery before each manual retry.
+The returned object contains the request ID, status, reason_code, hold_reason,
+route_retry_eligible, closure_retry_eligible, expected_task_id, remaining_assessments
+and effective road_state_version. Eligibility describes the workflow. Authorization
+is checked separately. A NO_ROUTE reason can be present while retry is eligible.
+
+POST /api/maintenance/{request_id}/retry-route requires an X-API-Key header
+matching WATER_OPERATOR_KEY and the following JSON body, using the exact
+expected_task_id returned by the GET.
+
+```json
+{"expected_task_id":"cf0e58db-8aaf-48fb-92d9-889e784a8a2a"}
+```
+
+Configure a distinct, nonempty ASCII operator key in the local environment.
+An empty setting disables manual retries. Hub, webhook, inbound and development
+credentials cannot authorize this operation. No operator key is sent to partners.
+
+* 200 returns the updated recovery object. A Hub request can be route_requested.
+  Mock responses can immediately produce crew_en_route or route_unavailable.
+  A successful HTTP request does not guarantee an available route.
+* 403 indicates missing or invalid operator authorization. 409 indicates a
+  superseded task ID, missing effective closure, exhausted limit or ineligible
+  maintenance. Re-read the recovery object before another operator decision.
+* 400 indicates an unknown maintenance ID. 422 indicates invalid request shape.
+
+Only route_unavailable is manually retryable, with an active leak, no prior
+dispatch or repair, and remaining budget. Where a segment is mapped, the
+matching T2 publication must be effective and reopening must not be pending.
+A new T5 task supersedes the previous assessment. Transport retries retain
+the same task and message identities. The local limit is four assessments
+per maintenance request including the first and any automatic replans.
+
+POST /api/maintenance/{request_id}/request-closure retains its evidence query
+parameter. W4 permits initial assessment, rejected/failed/cancelled/timed-out
+or stale closure review, or fresh review after reopening, supersession or
+expiry of an unpublished approval. The segment must be open with no queued
+road changes. Completed, resolved, dispatched and repaired requests are blocked.
+A successful review still needs matching T2 evidence. Invalid transitions give 409.
+
+POST /api/maintenance/check-expiry runs one reconciliation pass and returns
+reopen_requested (a list of request IDs). After TASK_TIMEOUT_SECONDS from
+completion or effective start, whichever is later, missing T2 publications
+produce one HOLD timeline entry per task. Delayed valid evidence is still accepted.
+Only confirmed expired closures can generate expiry reopening requests.
+Terminal failures have a TASK_TIMEOUT_SECONDS cooldown. Closure reviews and
+reopenings each have a separate four-request limit. A completed reopening task
+without a publication stays on hold for Transportation reconciliation.
+No maintenance scheduler is installed.

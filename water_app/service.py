@@ -42,6 +42,9 @@ class WaterService:
         self.agents = {"W1": self.w1, "W2": self.w2, "W3": self.w3, "W4": self.w4, "W5": self.w5}
         self.world.initialize()
         self._record_startup_activity()
+        self.adapter.work.bind(self.world, {"W1": self.w1.confirm_leak, "W2": self.w2.confirm_alert},
+                               self.w5._apply_outcome)
+        self.adapter.work.resume(startup=True)
 
     def _record_startup_activity(self) -> None:
         with self.db.transaction():
@@ -164,7 +167,8 @@ class WaterService:
         tanks = self.world.tanks()
         incidents = self.db.all("SELECT * FROM incidents ORDER BY created_at DESC")
         active = [i for i in incidents if i["status"] not in ("resolved", "closed")]
-        status = "critical" if any(i["severity"] == "critical" for i in active) else "alert" if active else "normal"
+        disrupted = any(z["service_state"] != "normal" for z in zones)
+        status = "critical" if any(i["severity"] == "critical" for i in active) else "alert" if active or disrupted else "normal"
         energy = [{**row, "fresh": self.world.is_fresh(row)} for row in self.db.all("SELECT * FROM energy_status")]
         return {"time": clock.iso(), "mode": self.mode, "network_status": status, "zones": zones, "pipes": pipes,
                 "quality": quality, "hydrants": hydrants, "tanks": tanks, "pumps": self.db.all("SELECT * FROM pumps"),

@@ -63,6 +63,14 @@ class DistributionLoadAgent(Agent):
         return env
 
     def _allocation_fresh(self, zone: dict) -> bool:
+        if self.db.scalar("SELECT 1 FROM workflow_jobs WHERE zone_id=? AND state!='completed' AND "
+                          "((kind='incident' AND agent='W1') OR (kind='handoff' AND agent='W3' "
+                          "AND json_extract(envelope,'$.source_agent_id')='water.pressure-flow' AND state!='processing'))",
+                          (zone["zone_id"],)):
+            return False
+        return self._measurement_fresh(zone)
+
+    def _measurement_fresh(self, zone: dict) -> bool:
         return self.world.is_fresh({"observed_at": zone["availability_observed_at"],
                                     "valid_until": zone["availability_valid_until"]})
 
@@ -163,15 +171,30 @@ class DistributionLoadAgent(Agent):
         now = clock.now()
         payload = {"facility_id": pump["facility_id"], "asset_id": pump["asset_id"], "required_kw": required_kw,
                    "window_start": clock.iso(now), "window_end": clock.iso(now + timedelta(minutes=window_minutes))}
+        context = {"purpose": purpose, "required_kw": required_kw,
+                   "facility_id": pump["facility_id"], "zone_id": zone_id}
+        if zone_id:
+            # The mock transport can respond before send_task returns. Register
+            # the generation first and keep it entirely in local task context.
+            context["assessment_id"] = str(uuid.uuid4())
+            with self.db.transaction():
+                self.db.insert("zone_distribution", {"zone_id": zone_id, "assessment_id": context["assessment_id"],
+                                                      "outcome": "pending"}, replace=True)
+                self.world.refresh_service(zone_id)
         self.mark("waiting", f"E5 capacity request {required_kw} kW")
         return self.adapter.send_task(source="W3", key="energy.capacity.assess", payload=payload,
                                       correlation_id=correlation_id, incident_id=incident_id,
-                                      context={"purpose": purpose, "required_kw": required_kw,
-                                               "facility_id": pump["facility_id"], "zone_id": zone_id})
+                                      context=context)
 
     def on_capacity_update(self, task: dict, env: dict | None) -> None:
         cid, iid = task["correlation_id"], task["incident_id"]
         ctx = task["context"] or {}
+        if ctx.get("zone_id"):
+            current = self.db.one("SELECT * FROM zone_distribution WHERE zone_id=?", (ctx["zone_id"],))
+            if (not current or not current["assessment_id"] or current["outcome"] != "pending"
+                    or current["assessment_id"] != ctx.get("assessment_id")):
+                self.decide("IGNORED", "Superseded zone capacity assessment", correlation_id=cid, incident_id=iid)
+                return
         if task["state"] in ("accepted", "in_progress", "waiting"):
             self.mark("waiting", "E5 accepted - awaiting result")
             return
@@ -207,47 +230,59 @@ class DistributionLoadAgent(Agent):
         self.decide("PLAN_REDISTRIBUTION",
                     f"{required} kW <= {available} kW valid until {valid_until} "
                     f"(simulated plan only; no pump control, no reservation)", ctx, cid, iid, publish=True)
-        if ctx.get("zone_id"):
-            self.world.update_zone(ctx["zone_id"], service_state="reduced",
-                                   restoration_eta=clock.iso(clock.now() + timedelta(hours=3)))
-            self.handoff("W5", "Distribution plan updated (simulated redistribution)",
-                         {"zone_id": ctx["zone_id"], "service_state": "reduced",
-                          "restoration_eta": clock.iso(clock.now() + timedelta(hours=3)),
-                          "decision": "PLAN_REDISTRIBUTION"}, cid, iid)
+        self._record_distribution(ctx, "ready", "Distribution capacity confirmed (simulation)", cid, iid)
 
     def _hold(self, reason: str, cid: str, iid: str | None, ctx: dict) -> None:
         self.decide("HOLD", reason, ctx, cid, iid, publish=True)
-        if ctx.get("zone_id"):
-            self.handoff("W5", "Redistribution on hold", {"zone_id": ctx["zone_id"], "service_state": "interrupted",
-                                                          "restoration_eta": None, "decision": "HOLD", "reason": reason},
-                         cid, iid)
+        self._record_distribution(ctx, "hold", "Redistribution on hold", cid, iid)
+
+    def _record_distribution(self, ctx: dict, outcome: str, message: str, cid: str, iid: str | None) -> None:
+        zone_id = ctx.get("zone_id")
+        if not zone_id:
+            return
+        with self.db.transaction():
+            changed = self.db.conn.execute(
+                "UPDATE zone_distribution SET outcome=? WHERE zone_id=? AND assessment_id=? AND outcome='pending'",
+                (outcome, zone_id, ctx["assessment_id"]))
+            if not changed.rowcount:
+                return
+            self.world.refresh_service(zone_id)
+        self.handoff("W5", message, {"zone_id": zone_id}, cid, iid)
 
     # ---------------------------------------------------------------- internal hand-offs
     def on_handoff(self, env: dict, context: dict) -> None:
         cid, iid = env["correlation_id"], env.get("incident_id")
         sender = env["source_agent_id"]
         if sender == "water.pressure-flow":            # W1 leak verified
+            if not self.db.scalar("SELECT 1 FROM incidents WHERE incident_id=? AND status NOT IN ('resolved','closed')",
+                                  (iid,)):
+                return
             pipe = context["pipe"]
             zone = self.world.zone(pipe["zone_id"])
-            self.world.update_zone(zone["zone_id"], service_state="interrupted")
             current = zone["available_m3"]
-            if self._allocation_fresh(zone) and K._is_num(current) and current >= 0:
+            if self._measurement_fresh(zone) and K._is_num(current) and current >= 0:
                 new_avail = round(current * self.LEAK_AVAILABILITY_FACTOR, 1)
                 # A modeled reduction does not extend the validity of the source measurement.
                 self.world.update_zone(zone["zone_id"], available_m3=new_avail)
             self.publish_irrigation_availability(zone["zone_id"], cid, incident_id=iid)
             self.handoff("W5", "Distribution status: supply interrupted in zone",
-                         {"zone_id": zone["zone_id"], "service_state": "interrupted", "restoration_eta": None}, cid, iid)
+                         {"zone_id": zone["zone_id"]}, cid, iid)
             self.request_pump_capacity(self.REDISTRIBUTION_KW, cid, iid, purpose="leak redistribution",
                                        zone_id=zone["zone_id"])
+        elif sender == "water.maintenance-dispatch":
+            # Capacity confirms service only. R22 requires independent volume evidence.
+            self.request_pump_capacity(self.REDISTRIBUTION_KW, cid, iid, purpose="post-repair reassessment",
+                                       zone_id=context["zone_id"])
         elif sender == "water.water-quality":          # W2 quality state change
             zone_id = context["zone_id"]
+            if context["quality_state"] != self.world.zone(zone_id)["quality_state"]:
+                return  # A newer W2 transition superseded this queued publication.
             self.publish_irrigation_availability(zone_id, cid, incident_id=iid)
             if context["quality_state"] == "unsafe":
                 self.decide("HOLD", f"{zone_id}: unsafe quality - allocations held", correlation_id=cid,
                             incident_id=iid, publish=True)
                 self.handoff("W5", "Distribution: allocations held for unsafe quality",
-                             {"zone_id": zone_id, "service_state": "advisory", "restoration_eta": None}, cid, iid)
+                             {"zone_id": zone_id}, cid, iid)
 
     # ---------------------------------------------------------------- R19 consumption summary
     def publish_consumption_summary(self, zone_id: str, correlation_id: str | None = None,

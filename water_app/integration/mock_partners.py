@@ -26,6 +26,20 @@ class MockPartners:
         self.adapter = adapter
         self.fx = fixtures
         self.reset()
+        # Resume mock T2 only from an actual approval matching the persisted
+        # road version. An unrelated road publication cannot authorize reopening.
+        for road in adapter.db.all("SELECT * FROM road_segments"):
+            segment = road["segment_id"]
+            self.road_versions[segment] = road["road_state_version"]
+            if road["state"] == "closed":
+                task = adapter.db.one(
+                    "SELECT result FROM tasks WHERE task_type='transportation.road.closure.request' "
+                    "AND state='completed' AND json_extract(result, '$.payload.segment_id')=? "
+                    "AND json_extract(result, '$.payload.approval_ref')=? "
+                    "AND json_extract(result, '$.payload.road_state_version')=? ORDER BY rowid DESC LIMIT 1",
+                    (segment, road["approval_ref"], road["road_state_version"]))
+                if task:
+                    self.approved_closures[segment] = task["result"]["payload"]
 
     def reset(self) -> None:
         self.policy = {

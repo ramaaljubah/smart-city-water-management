@@ -65,12 +65,10 @@ class CitizenSupportAgent(Agent):
         report = self.db.one("SELECT * FROM reports WHERE report_id=?", (report_id,))
         cid = self.new_correlation()
         if report["category"] in SENSOR_CATEGORIES:
-            self.db.update("reports", "report_id", report_id, {"status": "verifying", "updated_at": clock.iso()})
-            outcome: dict = {}
-            self.handoff("W1", f"Verify citizen report {report_id}",
-                         {"type": "verify_report", "report": report, "reply": outcome.update}, cid)
-            self.adapter.drain()
-            self._apply_outcome(report, outcome or {"outcome": "unverified", "reason": "no response from W1", "evidence": []})
+            with self.adapter.work.stage():
+                self.db.update("reports", "report_id", report_id, {"status": "verifying", "updated_at": clock.iso()})
+                self.handoff("W1", f"Verify citizen report {report_id}",
+                             {"type": "verify_report", "report": report}, cid)
         elif report["category"] in QUALITY_CATEGORIES:
             zone = self.world.zone(report["zone_id"])
             inc = self.world.open_incident("quality", zone_id=report["zone_id"])
@@ -107,20 +105,13 @@ class CitizenSupportAgent(Agent):
         zone_id = context.get("zone_id")
         if not zone_id:
             return
-        state = context.get("service_state") or ("advisory" if context.get("quality_state") == "unsafe" else None)
-        if context.get("quality_state") == "safe" and not state:
-            state = "normal"
-        changes = {}
-        if state:
-            changes["service_state"] = state
-        if "restoration_eta" in context:
-            changes["restoration_eta"] = context["restoration_eta"]
-        if changes:
-            self.world.update_zone(zone_id, **changes)
+        projection = self.world.refresh_service(zone_id)
+        if "quality_state" in context and context["quality_state"] != self.world.zone(zone_id)["quality_state"]:
+            return
         kind = {"water.water-quality": "quality", "water.distribution-load": "distribution",
                 "water.maintenance-dispatch": "maintenance"}.get(env["source_agent_id"], "info")
         self.db.insert("service_notices", {"zone_id": zone_id, "kind": kind, "message": env["payload"]["summary"],
-                                           "service_state": state, "restoration_eta": context.get("restoration_eta"),
+                                           **projection,
                                            "incident_id": env.get("incident_id"), "source_agent": env["source_agent_id"],
                                            "created_at": clock.iso()})
 
@@ -167,8 +158,6 @@ class CitizenSupportAgent(Agent):
         self.decide("REPORT_REVIEWED", f"{p['report_id']} {report_state}; no water contamination inferred",
                     correlation_id=req["correlation_id"])
         # Match against sensor records for operations (does NOT change quality state).
-        outcome: dict = {}
         self.handoff("W1", "Match waste report with sensor readings",
                      {"type": "verify_report", "report": {"report_id": p["report_id"], "zone_id": p["zone_id"],
-                                                          "asset_id": None, "category": p["category"]},
-                      "reply": outcome.update}, req["correlation_id"], req.get("incident_id"))
+                                                          "asset_id": None, "category": p["category"]}}, req["correlation_id"], req.get("incident_id"))

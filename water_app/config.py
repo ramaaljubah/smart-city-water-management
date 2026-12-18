@@ -38,6 +38,7 @@ class Settings:
     # hub  = real Integration Hub (POST /v1/events, GET /v1/events?since=)
     integration_mode: str = os.environ.get("INTEGRATION_MODE", "mock")
     hub_url: str = os.environ.get("HUB_URL", "")
+    operator_key: str = os.environ.get("WATER_OPERATOR_KEY", "")
     hub_api_key: str = os.environ.get("HUB_API_KEY", "")
     hub_poll_seconds: float = float(os.environ.get("HUB_POLL_SECONDS", "2"))
     # The legacy receiver and the optional V3.0 webhook have separate scopes.

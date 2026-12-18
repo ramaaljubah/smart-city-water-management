@@ -24,6 +24,7 @@ from .. import contracts as K
 from ..clock import clock, parse_time
 from ..config import settings
 from ..db import Database
+from .recovery import WorkflowRecovery
 
 ACKNOWLEDGED_STATES = {"accepted"} | K.PROGRESS_STATUSES
 TERMINAL_STATES = {"rejected", "completed", "timeout", "stale_result"} | K.FAILURE_STATUSES
@@ -58,6 +59,7 @@ def new_id() -> str:
 class IntegrationAdapter:
     def __init__(self, db: Database) -> None:
         self.db = db
+        self.work = WorkflowRecovery(self)
         self.transport = None                      # set by app wiring
         self.handlers: dict[tuple[str, str], Callable] = {}
         self.task_callbacks: dict[str, Callable] = {}
@@ -144,12 +146,11 @@ class IntegrationAdapter:
                 incident_id: str | None = None, status: str = "sending") -> dict:
         """Agent-to-agent message inside Water. Published as agent_activity through the adapter,
         then delivered to the counterpart agent's handler with the local context."""
-        env = self.activity(src, "local_handoff", summary, status, correlation_id=correlation_id,
-                            incident_id=incident_id, counterpart=K.WATER_AGENTS[dst])
-        handler = self.handoff_handlers.get(dst)
-        if handler:
-            self.queue.append(("handoff", handler, env, context))
-            self.drain()
+        with self.db.transaction():
+            env = self.activity(src, "local_handoff", summary, status, correlation_id=correlation_id,
+                                incident_id=incident_id, counterpart=K.WATER_AGENTS[dst])
+            self.work.enqueue("handoff", dst, env, context)
+        self.work.schedule(env["message_id"])
         return env
 
     def local_decision(self, agent: str, summary: str, correlation_id: str, incident_id: str | None = None,
@@ -217,7 +218,7 @@ class IntegrationAdapter:
             self.transport.to_platform(env)
 
     def create_incident(self, *, agent: str, category: str, location: dict, correlation_id: str,
-                        scenario_id: str) -> str | None:
+                        scenario_id: str, context: dict) -> dict:
         """POST /v1/incidents record (initiating sector creates one incident record)."""
         record = {"message_id": new_id(), "correlation_id": correlation_id, "source_module": K.MODULE,
                   "source_agent_id": K.WATER_AGENTS[agent], "timestamp": clock.iso(), "location": location,
@@ -228,23 +229,7 @@ class IntegrationAdapter:
         if (not K._is_uuid(correlation_id) or K._check_point(location) or not category.strip()
                 or (scope and not re.fullmatch(K.SCENARIO_PATTERN, scope))):
             raise Rejection("INVALID_INPUT", "Invalid incident identifier, category, scenario or location.")
-        incident_id = None
-        failure = None
-        try:
-            if self.transport:
-                incident_id = self.transport.create_incident(record)
-        except Rejection as exc:
-            failure = exc
-            raise
-        finally:
-            self.db.insert("messages", {"message_id": record["message_id"], "direction": "out", "channel": "incident",
-                                        "relationship_id": "", "msg_key": "POST /v1/incidents", "message_type": "incident",
-                                        "status": None, "source_agent_id": record["source_agent_id"], "target": "platform",
-                                        "correlation_id": correlation_id, "task_id": None, "incident_id": incident_id,
-                                        "origin": "water", "accepted": int(failure is None),
-                                        "errors": [str(failure)] if failure else [], "envelope": record,
-                                        "created_at": clock.iso()})
-        return incident_id
+        return self.work.create(agent, record, context)
 
     # ------------------------------------------------------------------ outbound cross-sector
     def publish_event(self, *, source: str, key: str, payload: dict, correlation_id: str,
@@ -550,18 +535,19 @@ class IntegrationAdapter:
             return
         self._draining = True
         try:
-            while self.queue:
-                kind, meta, env, extra = self.queue.popleft()
-                if kind == "handoff":
-                    receiver = K.WIRE_TO_SHORT[env["payload"]["counterpart_agent_id"]]
-                    with self.receiving_activity(receiver, env, "handoff_received"):
-                        meta(env, extra)
-                elif kind == "inbound":
-                    self.receive(env, origin=extra)
-                elif kind == "dispatch":
-                    self._dispatch(meta, env)
+            self._consume()
         finally:
             self._draining = False
+
+    def _consume(self) -> None:
+        while self.queue:
+            kind, meta, env, extra = self.queue.popleft()
+            if kind == "handoff":
+                self.work.execute(meta)
+            elif kind == "inbound":
+                self.receive(env, origin=extra)
+            elif kind == "dispatch":
+                self._dispatch(meta, env)
 
     def _dispatch(self, meta: tuple, env: dict) -> None:
         link, task = meta

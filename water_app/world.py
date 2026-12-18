@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import json
 import math
-from datetime import timedelta
+from datetime import timedelta, timezone
 from pathlib import Path
 
 from . import contracts as K
@@ -14,6 +14,10 @@ from .db import Database
 FIXTURE_PATH = ROOT / "fixtures" / "water_fixtures.json"
 LOCAL_HYDRANT_SOURCE = "fixtures/water_fixtures.json"
 QUALITY_RANGES = {"chlorine_mg_l": (0, 20), "turbidity_ntu": (0, 1000), "ph": (0, 14)}
+
+
+def utc_key(instant) -> str:
+    return instant.astimezone(timezone.utc).isoformat(timespec="microseconds")
 
 
 def load_fixtures() -> dict:
@@ -37,12 +41,18 @@ class World:
     # ---- seeding ---------------------------------------------------------------------
     def initialize(self) -> None:
         with self.db.transaction():
+            # Backfill ordering only. Legacy rows have no trustworthy retry identity.
+            for row in self.db.all("SELECT id, observed_at FROM readings WHERE observed_utc IS NULL "
+                                   "AND kind IN ('pressure_flow','quality')"):
+                self.db.update("readings", "id", row["id"], {"observed_utc": utc_key(parse_time(row["observed_at"]))})
             if not self.db.scalar("SELECT COUNT(*) FROM zones"):
                 self.seed()
             elif self.db.scalar("PRAGMA user_version") == 0:
                 self._migrate_hydrant_fixtures()
             if self.db.scalar("PRAGMA user_version") == 0:
                 self.db.conn.execute("PRAGMA user_version = 1")
+            for zone in self.zones():
+                self.refresh_service(zone["zone_id"])
 
     def _migrate_hydrant_fixtures(self) -> None:
         # Existing databases seeded every map hydrant as an R20 fixture.
@@ -113,14 +123,78 @@ class World:
                "observed_at": clock.iso(observed_at), "valid_until": clock.iso(valid_until),
                "source_ref": source_ref or self.fx["source_refs"]["water_sensors"]}
         row["independent_quality"] = int(kind == "quality")
+        row["observed_utc"] = utc_key(observed_at)
+        row["observation_fields"] = None
         row["id"] = self.db.insert("readings", row)
         return row
 
+    def observe(self, kind, asset_id, zone_id, values, observed_at, observation_id):
+        """Claim a sensor identity and keep the original sample, even for history-only fields."""
+        from .integration.adapter import Rejection
+
+        obs = parse_time(observed_at) if observed_at is not None else clock.now()
+        if observation_id is not None:
+            if not isinstance(observation_id, str) or not observation_id.strip() or len(observation_id) > 128:
+                raise ValueError("invalid observation_id")
+            claims = {"id:" + observation_id: set(values)}
+        elif observed_at is not None:
+            stamp = utc_key(obs)
+            # A partial quality packet can repeat one field and supply another.
+            claims = {"time:" + stamp + ":" + key: {key} for key in values}
+        else:
+            # Untimed simulation inputs are separate acquisitions, even under a frozen clock.
+            claims = {}
+
+        with self.db.transaction():
+            eligible = set(values)
+            new_keys = []
+            for identity, fields in claims.items():
+                prior = self.db.one("SELECT r.* FROM observation_keys k JOIN readings r ON r.id=k.reading_id "
+                                    "WHERE k.kind=? AND k.asset_id=? AND k.identity=?", (kind, asset_id, identity))
+                if not prior:
+                    new_keys.append(identity)
+                    continue
+                old = prior["values_json"]
+                if ((observed_at is not None and obs != parse_time(prior["observed_at"]))
+                        or (observation_id is not None and old != values)
+                        or any(old.get(k) != values[k] for k in fields)):
+                    raise Rejection("CONFLICT", "Observation identity already has different evidence.", 409)
+                eligible -= fields
+            if not eligible:
+                return prior, "duplicate" if self.is_fresh(prior) else "stale_reading"
+
+            if kind == "quality":
+                for sample in self.quality_samples(asset_id):
+                    if parse_time(sample["observed_at"]) <= obs:
+                        break
+                    eligible.difference_update(sample["values_json"])
+            else:
+                latest = self.latest_reading(kind, asset_id)
+                if latest and parse_time(latest["observed_at"]) > obs:
+                    eligible.clear()
+
+            row = self.add_reading(kind, asset_id, zone_id, values, obs)
+            for identity in new_keys:
+                self.db.insert("observation_keys", {"kind": kind, "asset_id": asset_id,
+                                                    "identity": identity, "reading_id": row["id"]})
+            if not self.is_fresh(row):
+                eligible.clear()
+            if eligible != set(values):
+                self.db.update("readings", "id", row["id"], {"observation_fields": sorted(eligible)})
+                row["values_json"] = {k: v for k, v in values.items() if k in eligible}
+            return row, None if eligible else "stale_reading"
+
     def latest_reading(self, kind: str, asset_id: str) -> dict | None:
-        return self.db.one("SELECT * FROM readings WHERE kind=? AND asset_id=? ORDER BY id DESC LIMIT 1", (kind, asset_id))
+        rows = self.recent_readings(kind, asset_id, 1)
+        return rows[0] if rows else None
 
     def recent_readings(self, kind: str, asset_id: str, n: int) -> list[dict]:
-        return self.db.all("SELECT * FROM readings WHERE kind=? AND asset_id=? ORDER BY id DESC LIMIT ?", (kind, asset_id, n))
+        if kind not in ("pressure_flow", "quality"):
+            return self.db.all("SELECT * FROM readings WHERE kind=? AND asset_id=? ORDER BY id DESC LIMIT ?",
+                               (kind, asset_id, n))
+        return self.db.all("SELECT * FROM readings WHERE kind=? AND asset_id=? AND observed_utc<=? "
+                           "AND (observation_fields IS NULL OR observation_fields!='[]') "
+                           "ORDER BY observed_utc DESC, id DESC LIMIT ?", (kind, asset_id, utc_key(clock.now()), n))
 
     @staticmethod
     def is_fresh(reading: dict | None) -> bool:
@@ -143,12 +217,14 @@ class World:
 
     def quality_samples(self, asset_id: str) -> list[dict]:
         now = clock.now()
-        cutoff = clock.iso(now - timedelta(seconds=settings.freshness_seconds))
+        cutoff = utc_key(now - timedelta(seconds=settings.freshness_seconds))
         rows = self.db.all("SELECT * FROM readings WHERE kind='quality' AND independent_quality=1 AND asset_id=? "
-                           "AND julianday(observed_at) BETWEEN julianday(?) AND julianday(?)",
-                           (asset_id, cutoff, clock.iso(now)))
-        return sorted((r for r in rows if isinstance(r["values_json"], dict)),
-                      key=lambda r: (parse_time(r["observed_at"]), r["id"]), reverse=True)
+                           "AND observed_utc BETWEEN ? AND ? ORDER BY observed_utc DESC, id DESC",
+                           (asset_id, cutoff, utc_key(now)))
+        for row in rows:
+            if row["observation_fields"] is not None:
+                row["values_json"] = {k: row["values_json"][k] for k in row["observation_fields"]}
+        return [r for r in rows if isinstance(r["values_json"], dict) and r["values_json"]]
 
     @staticmethod
     def quality_values(samples: list[dict]) -> dict:
@@ -230,6 +306,48 @@ class World:
 
     def update_zone(self, zone_id: str, **changes) -> None:
         self.db.update("zones", "zone_id", zone_id, changes)
+
+    def refresh_service(self, zone_id: str) -> dict:
+        """Materialize the same projection for W5, the network map and restart."""
+        with self.db.transaction():
+            zone = self.zone(zone_id)
+            leaks = self.db.all("SELECT incident_id FROM incidents WHERE zone_id=? AND kind='leak' "
+                                "AND status NOT IN ('resolved','closed')", (zone_id,))
+            repairs = self.db.all("SELECT incident_id, status, closure_state, reason_code, route, timeline FROM maintenance_requests "
+                                  "WHERE zone_id=? AND status!='completed'", (zone_id,))
+            distribution = self.db.scalar("SELECT outcome FROM zone_distribution WHERE zone_id=?", (zone_id,))
+            # Only an actual dispatch supplies an ETA. Later road events can append
+            # more timeline entries without changing the original departure time.
+            estimates = {}
+            for repair in repairs:
+                steps = repair["timeline"] or []
+                departure = next((s["at"] for s in steps if s["status"] == "crew_en_route"), None)
+                if (departure and repair["route"] and repair["status"] == "crew_en_route"
+                        and repair["closure_state"] != "superseded" and repair["reason_code"] != "STALE_DATA"
+                        and not any(s["status"] == "repair_completed" for s in steps)):
+                    estimates[repair["incident_id"]] = parse_time(departure) + timedelta(
+                        seconds=repair["route"]["eta_s"], hours=3)
+            affected = {row["incident_id"] for row in leaks + repairs}
+            eta = clock.iso(max(estimates.values())) if affected and affected == estimates.keys() else None
+            pending_leak = self.db.scalar(
+                "SELECT 1 FROM workflow_jobs WHERE kind='incident' AND agent='W1' AND zone_id=? AND state!='completed'",
+                (zone_id,))
+            if pending_leak:
+                eta = None
+            if zone["quality_state"] == "unsafe" or self.open_incident("quality", zone_id=zone_id):
+                state = "advisory"
+            elif pending_leak or distribution in ("pending", "hold"):
+                state = "interrupted"
+            elif affected:
+                if eta:
+                    state = "repair_in_progress"
+                else:
+                    state = "reduced" if distribution == "ready" else "interrupted"
+            else:
+                state = "normal"
+            projection = {"service_state": state, "restoration_eta": eta}
+            self.update_zone(zone_id, **projection)
+            return projection
 
     def known_source_refs(self) -> set[str]:
         return set(self.fx["source_refs"].values())

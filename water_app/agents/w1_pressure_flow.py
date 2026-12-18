@@ -29,16 +29,21 @@ class PressureFlowAgent(Agent):
         adapter.on("task_request", "water.hydrant.assess", self.on_hydrant_assess)
 
     # ---------------------------------------------------------------- sensor ingestion
-    def ingest(self, asset_id: str, pressure_kpa: float, flow_lps: float, observed_at: str | None = None) -> dict:
+    def ingest(self, asset_id: str, pressure_kpa: float, flow_lps: float, observed_at: str | None = None,
+               observation_id: str | None = None) -> dict:
         pipe = self.world.pipe(asset_id)
         if not pipe:
             raise ValueError(f"unknown pipe asset {asset_id}")
         if not (K._is_num(pressure_kpa) and K._is_num(flow_lps)
                 and 0 <= pressure_kpa <= 2000 and 0 <= flow_lps <= 1000):
             raise ValueError("reading outside physical sensor range")
-        obs = parse_time(observed_at) if observed_at else clock.now()
-        self.world.add_reading("pressure_flow", asset_id, pipe["zone_id"],
-                               {"pressure_kpa": pressure_kpa, "flow_lps": flow_lps}, obs)
+        _, status = self.world.observe("pressure_flow", asset_id, pipe["zone_id"],
+                                       {"pressure_kpa": pressure_kpa, "flow_lps": flow_lps},
+                                       observed_at, observation_id)
+        if status:
+            if status == "duplicate":
+                self.adapter.work.resume()
+            return {"asset_id": asset_id, "status": status}
         return self.evaluate(asset_id)
 
     def classify(self, reading: dict, pipe: dict) -> str:
@@ -74,9 +79,13 @@ class PressureFlowAgent(Agent):
             self.db.update("pipes", "asset_id", asset_id, {"status": "suspected"})
             self.decide("SUSPECTED", f"{asset_id}: {cls}, awaiting confirming reading")
             return {"asset_id": asset_id, "status": "suspected", "signature": cls}
+        self.adapter.work.resume(local=True)
         existing = self.world.open_incident("leak", asset_id=asset_id)
         if existing:
             return {"asset_id": asset_id, "status": "already_verified", "incident_id": existing["incident_id"]}
+        pending = self.adapter.work.pending_incident("W1", asset_id)
+        if pending:
+            return self.adapter.work.finish_incident(pending)
         return self.verify_leak(pipe, latest, cls)
 
     def verify_leak(self, pipe: dict, reading: dict, signature: str) -> dict:
@@ -84,8 +93,14 @@ class PressureFlowAgent(Agent):
         cid = self.new_correlation()
         severity = "critical" if v["pressure_kpa"] < pipe["baseline_kpa"] * 0.4 else "major"
         location = self.world.pipe_midpoint(pipe["asset_id"])
-        hub_incident_id = self.adapter.create_incident(agent="W1", category="water-leak", location=location,
-                                                       correlation_id=cid, scenario_id="SCN-water-road-01")
+        return self.adapter.create_incident(
+            agent="W1", category="water-leak", location=location, correlation_id=cid, scenario_id="SCN-water-road-01",
+            context={"pipe": pipe, "reading": reading, "signature": signature, "severity": severity})
+
+    def confirm_leak(self, record: dict, context: dict, hub_incident_id: str | None) -> dict:
+        pipe, reading = context["pipe"], context["reading"]
+        signature, severity = context["signature"], context["severity"]
+        cid, location, v = record["correlation_id"], record["location"], reading["values_json"]
         incident = self.world.new_incident(kind="leak", asset_id=pipe["asset_id"], zone_id=pipe["zone_id"],
                                            severity=severity, detected_by=self.wire_id, correlation_id=cid,
                                            location=location, detail={"signature": signature, **v},
@@ -117,7 +132,7 @@ class PressureFlowAgent(Agent):
         result = self.verify_report(report)
         self.adapter.local_decision("W1", f"Report {report['report_id']}: {result['outcome']}",
                                     env["correlation_id"], status="completed")
-        context["reply"](result)
+        context["outcome"] = result
 
     def verify_report(self, report: dict) -> dict:
         pipes = [p for p in self.world.pipes()

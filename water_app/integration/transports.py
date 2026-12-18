@@ -184,6 +184,7 @@ class HubTransport:
     def poll_once(self) -> int:
         with self._poll_lock:
             with self.service_lock:
+                self.adapter.work.resume()
                 self.adapter.sweep_timeouts()
             self._flush_outbox()
             self.flush_events()

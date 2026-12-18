@@ -41,6 +41,9 @@ CREATE TABLE IF NOT EXISTS readings (
   id INTEGER PRIMARY KEY AUTOINCREMENT, kind TEXT, asset_id TEXT, zone_id TEXT,
   values_json TEXT, observed_at TEXT, valid_until TEXT, source_ref TEXT,
   independent_quality INTEGER NOT NULL DEFAULT 0);
+CREATE TABLE IF NOT EXISTS observation_keys (
+  kind TEXT NOT NULL, asset_id TEXT NOT NULL, identity TEXT NOT NULL, reading_id INTEGER NOT NULL,
+  PRIMARY KEY(kind, asset_id, identity));
 CREATE TABLE IF NOT EXISTS consumption (
   id INTEGER PRIMARY KEY AUTOINCREMENT, zone_id TEXT, volume_m3 REAL,
   window_start TEXT, window_end TEXT, source_ref TEXT, data_kind TEXT);
@@ -48,6 +51,8 @@ CREATE TABLE IF NOT EXISTS incidents (
   incident_id TEXT PRIMARY KEY, kind TEXT, asset_id TEXT, zone_id TEXT, severity TEXT,
   status TEXT, location TEXT, detected_by TEXT, correlation_id TEXT, detail TEXT,
   created_at TEXT, updated_at TEXT);
+CREATE TABLE IF NOT EXISTS zone_distribution (
+  zone_id TEXT PRIMARY KEY, assessment_id TEXT, outcome TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS maintenance_requests (
   request_id TEXT PRIMARY KEY, incident_id TEXT, asset_id TEXT, zone_id TEXT, segment_id TEXT,
   status TEXT, closure_state TEXT, road_state_version INTEGER, approval_ref TEXT,
@@ -57,6 +62,13 @@ CREATE TABLE IF NOT EXISTS reports (
   report_id TEXT PRIMARY KEY, origin TEXT, category TEXT, zone_id TEXT, asset_id TEXT,
   description TEXT, status TEXT, classification TEXT, reason_code TEXT, evidence TEXT,
   source_ref TEXT, task_id TEXT, created_at TEXT, updated_at TEXT);
+CREATE TABLE IF NOT EXISTS workflow_jobs (
+  message_id TEXT PRIMARY KEY, scope TEXT NOT NULL, kind TEXT NOT NULL,
+  agent TEXT NOT NULL, zone_id TEXT, asset_id TEXT, envelope TEXT NOT NULL, context TEXT NOT NULL,
+  state TEXT NOT NULL, attempts INTEGER NOT NULL DEFAULT 0, next_attempt_at TEXT, last_error TEXT);
+CREATE INDEX IF NOT EXISTS ix_workflow_open ON workflow_jobs(scope, state, kind);
+CREATE UNIQUE INDEX IF NOT EXISTS ix_workflow_incident ON workflow_jobs(agent, asset_id)
+  WHERE kind='incident' AND state!='completed';
 CREATE TABLE IF NOT EXISTS messages (
   seq INTEGER PRIMARY KEY AUTOINCREMENT, message_id TEXT, direction TEXT, channel TEXT,
   relationship_id TEXT, msg_key TEXT, message_type TEXT, status TEXT,
@@ -102,7 +114,7 @@ CREATE TABLE IF NOT EXISTS hub_event_outbox (
 CREATE INDEX IF NOT EXISTS ix_hub_event_outbox_status ON hub_event_outbox(hub_url, status);
 """
 
-JSON_COLUMNS = {"polygon", "center", "geometry", "location", "values_json", "detail", "route", "timeline",
+JSON_COLUMNS = {"observation_fields", "polygon", "center", "geometry", "location", "values_json", "detail", "route", "timeline",
                 "evidence", "errors", "envelope", "request", "ack", "result", "context", "checks"}
 
 
@@ -116,7 +128,13 @@ class Database:
         self.lock = threading.RLock()
         self.conn.executescript(SCHEMA)
         with self.transaction():
-            if not any(row["name"] == "independent_quality" for row in self.conn.execute("PRAGMA table_info(readings)")):
+            reading_columns = {row["name"] for row in self.conn.execute("PRAGMA table_info(readings)")}
+            if "observed_utc" not in reading_columns:
+                self.conn.execute("ALTER TABLE readings ADD COLUMN observed_utc TEXT")
+            self.conn.execute("CREATE INDEX IF NOT EXISTS ix_sensor_time ON readings(kind, asset_id, observed_utc, id)")
+            if "observation_fields" not in reading_columns:
+                self.conn.execute("ALTER TABLE readings ADD COLUMN observation_fields TEXT")
+            if "independent_quality" not in reading_columns:
                 # Older quality rows merged samples without recording individual observation times.
                 self.conn.execute("ALTER TABLE readings ADD COLUMN independent_quality INTEGER NOT NULL DEFAULT 0")
             if any(row["pk"] for row in self.conn.execute("PRAGMA table_info(energy_status)")):

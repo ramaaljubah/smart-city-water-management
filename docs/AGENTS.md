@@ -81,8 +81,36 @@ assessing → closure_requested → closure_under_review → closure_approved �
   During expiry-driven reopening, a pending repair keeps its status and reason. When T2 confirms the road is open,
   `closure_state` becomes `reopened`. A repair on hold keeps `route_unavailable` and its open incident.
 * Completes maintenance and resolves the incident when repair completion has been recorded and the road is open
-  or there is no road closure to clear. W5 receives a service-restoration notice at that point.
+  or there is no road closure to clear. W3 reassesses distribution and W5 receives a maintenance notice at that point.
 * Never approves or publishes closures.
+
+## Zone service precedence (Task 2.1)
+
+The V3.0 Water guide sections 1 through 4 assign responsibilities and R14/R22 evidence rules.
+The following ordering is local policy for the single public status field.
+
+* W1 verifies leaks. W2 owns quality and its restoration evidence. W4 closes only
+  the repaired incident after any required road reopening. W3 owns the zone
+  capacity assessment. W5 publishes the shared SQLite projection and notices.
+* An open quality incident or unsafe quality takes priority as `advisory`.
+  Quality freshness is separate. Unknown quality cannot authorize irrigation.
+* Pending or held distribution yields `interrupted`. Otherwise, active leaks
+  and unfinished maintenance give `repair_in_progress` when all have dispatched
+  crews, `reduced` with confirmed capacity, or `interrupted` without it.
+  Only a zone free of those conditions returns to `normal`.
+* The ETA estimates maintenance completion only, including during an advisory.
+  It uses the latest outstanding dispatch estimate (departure + route + three hours).
+  Missing assignments, superseded closures and completed work supply no ETA.
+* Recording repair invalidates the previous zone assessment immediately. W4
+  hands off to W3 at close-out for a new R14 assessment. The W4 restoration
+  notice identifies this workflow. Its status can still be interrupted until
+  W3 confirms capacity. Each new assessment supersedes the previous one for
+  the whole zone. Only its local pending ID can accept a result. Unscoped
+  pump queries have no effect on public status.
+* R14 checks E1 and E5 at decision time. A hold needs a new successful assessment.
+  Repair never increases R22 volume or extends validity. Fresh allocation and
+  safe quality evidence remain required. On startup SQLite rebuilds the public
+  projection from incidents, maintenance history, quality and distribution.
 
 ## W5 – Citizen Support (`water.citizen-support`)
 
@@ -92,3 +120,93 @@ assessing → closure_requested → closure_under_review → closure_approved �
 * Publishes public status per zone (service state, quality, restoration ETA) and a notice feed.
 * `water.report.review` provider for B2: verifies/rejects, returns `report_state` + `reason_code`, and never
   changes quality state or raises contamination alerts.
+
+## Incident and handoff recovery (Task 2.2)
+
+W1 and W2 commit the original incident POST body, sensor evidence and local safety
+state before contacting the Hub. An unconfirmed leak interrupts service and holds
+irrigation. An unconfirmed quality alert remains unsafe. The sensor API returns
+503 while creation is unresolved. No Hub identifier or maintenance is fabricated.
+The incident message log distinguishes pending, confirmed, failed and local_mock.
+Hub confirmation means creation only. Event and task outboxes track delivery separately.
+
+SQLite workflow_jobs stores the original sender message and serializable execution
+context. Pending work becomes processing, then completed or failed. Each handler
+commits its effects, child jobs and successful receipt together. Failed attempts
+roll back to a savepoint and record error activity. Caller and sibling work can
+finish independently. W5 report verification stores report data in place of a
+process-local callback. Recovery assumes one Water service owner per SQLite file.
+
+Automatic retries use the original message and correlation IDs after 2, 10 and
+30 seconds. Hub polling and the mock application worker run due jobs. Startup
+also resumes interrupted work. A new verification can retry unfinished local
+handoffs early. Work is scoped to the original Hub URL or local mock mode.
+GET /api/workflows/unresolved lists pending, processing and failed work, including
+attempt counts, next retry and failure details. A failed job without a scheduled
+retry needs operator review. After correcting the cause, an operator with an
+existing service instance can call svc.adapter.work.retry_failed(message_id)
+under svc.lock to authorize another bounded cycle. The original request is retained.
+Never edit incident IDs or delete the journal to retry a request.
+
+## Observation identity and ordering (Task 2.3)
+
+The local W1 and W2 sensor endpoints accept an optional observation_id of up
+to 128 characters. V3.0 events keep their original payloads. The following
+rules apply within each sensor kind and asset.
+
+* A supplied ID identifies one immutable sample. Repeat the same ID and values
+  on retry. An explicitly supplied timestamp must match the original instant.
+* Without an ID, a supplied observed_at identifies each measured field at
+  that UTC instant. Equivalent offsets compare equal. A partial quality
+  packet can add a new field without recounting a repeated one.
+* Without either input, each call is an independent synthetic acquisition
+  identified by its SQLite reading sequence. This preserves the simulation
+  API and frozen-clock scenarios. Identical untimed retries are indistinguishable
+  from new acquisitions. Supply a stable ID or time for retry protection.
+* Exact fresh retries return duplicate. An expired retry remains stale_reading.
+  A conflicting value or time for a claimed identity rejects the entire packet
+  with HTTP 409 and preserves the original evidence. A retry can resume due
+  workflow jobs without adding a measurement.
+
+SQLite stores original values and a UTC ordering key at microsecond precision.
+The reading sequence breaks ties between independent samples. Legacy rows
+receive ordering keys only. Existing records lack reliable client identities.
+Stale, future and superseded fields stay in history and cannot later supply
+verification or recovery evidence. A quality sample can be newer for one
+parameter and historical for another. Each field retains its own freshness.
+
+W2 tracks the highest major or critical severity per affected parameter on
+the open incident. New affected parameters and higher levels trigger W3 and
+W5 handoffs, R20 alerts for changed parameters and one verified incident
+update with the peak severity. Unchanged levels generate no repeat alerts.
+A pending creation job retains additional verified escalations until the Hub
+returns its ID. All updates reuse the incident and workflow correlation.
+Restoration requires current normal values for every configured parameter
+and two consecutive fresh independent normal observations for each affected
+parameter after its alert. Zone service is then recomputed with remaining leaks.
+
+## W4 recovery and dispatch policy (Task 2.4)
+
+W4 reads its outstanding assessment and retry budget from SQLite tasks and
+the maintenance timeline. A NO_ROUTE result leaves the leak open. A new
+assessment needs an explicit authorized operator retry, a new authorized
+closure cycle, or newly effective road evidence. Replaying the same road
+version has no effect. See API.md for the local recovery operations.
+
+T5 receives the existing R03 payload. The expected version stays in local
+task context. For mapped repairs the affected segment determines relevance.
+For repairs without a mapped segment W4 follows the mock T5 network maximum
+version. No inferred segment geometry is used. W4 reconciles only the latest
+effective publication after a complete polling batch. A newer closure can
+trigger planning, but cannot transfer approval from an older version.
+Reopening ends the work window and requires a new review before dispatch.
+
+A current T5 result can wait for matching effective T2 evidence. Dispatch
+requires the latest unexpired assignment, the incident-bound closure task,
+matching reference, version, segment and effective window, and no earlier
+dispatch. Route validity governs dispatch. A changed road after dispatch
+retains the crew assignment, records STALE_DATA and removes the ETA. Manual
+reconciliation is required. W4 cannot cancel or redispatch the crew.
+A previously dispatched crew can record repair during an expiry reopening
+request, but the incident stays open until matching T2 reopening evidence.
+Only completed maintenance starts W3 post-repair reassessment.

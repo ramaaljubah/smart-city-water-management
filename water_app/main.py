@@ -1,6 +1,7 @@
 """FastAPI application for the Water Management module."""
 from __future__ import annotations
 
+import asyncio
 from contextlib import asynccontextmanager
 from pathlib import Path
 from secrets import compare_digest
@@ -11,7 +12,7 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.routing import APIRoute
 from fastapi.staticfiles import StaticFiles
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field
 from starlette.concurrency import run_in_threadpool
 
 from . import contracts as K
@@ -38,17 +39,25 @@ def matches_key(provided: str | None, expected: str) -> bool:
     return provided is not None and compare_digest(provided.encode(), expected.encode())
 
 
-class PressureFlowIn(BaseModel):
+class RouteRetry(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    expected_task_id: str = Field(min_length=1, max_length=128)
+
+
+class SensorObservation(BaseModel):
+    observed_at: Optional[str] = None
+    observation_id: Optional[str] = Field(default=None, min_length=1, max_length=128)
+
+
+class PressureFlowIn(SensorObservation):
     asset_id: str
     pressure_kpa: float = Field(strict=True, allow_inf_nan=False)
     flow_lps: float = Field(strict=True, allow_inf_nan=False)
-    observed_at: Optional[str] = None
 
 
-class QualityIn(BaseModel):
+class QualityIn(SensorObservation):
     asset_id: str
     values: dict[str, Annotated[float, Field(strict=True, allow_inf_nan=False)]]
-    observed_at: Optional[str] = None
 
 
 class HydrantIn(BaseModel):
@@ -116,12 +125,25 @@ class ScenarioCaseRoute(APIRoute):
 
 def create_app(service: WaterService | None = None) -> FastAPI:
     svc = service or WaterService()
+    def retry_mock_work():
+        with svc.lock:
+            svc.adapter.work.resume()
+
+    async def mock_worker():
+        while True:
+            await asyncio.sleep(2)
+            await run_in_threadpool(retry_mock_work)
+
     @asynccontextmanager
     async def lifespan(_app):
         svc.start()
+        worker = asyncio.create_task(mock_worker()) if svc.mode == "mock" else None
         try:
             yield
         finally:
+            if worker:
+                worker.cancel()
+                await asyncio.gather(worker, return_exceptions=True)
             if isinstance(svc.transport, HubTransport):
                 svc.transport.stop()
 
@@ -253,6 +275,11 @@ def create_app(service: WaterService | None = None) -> FastAPI:
     def sweep():
         return {"timed_out": [t["task_id"] for t in guard(svc.adapter.sweep_timeouts)]}
 
+    @app.get("/api/workflows/unresolved", tags=["logs"])
+    def unresolved_work():
+        with svc.lock:
+            return svc.adapter.work.unresolved()
+
     @app.get("/api/incidents", tags=["dashboard"])
     def incidents():
         with svc.lock:
@@ -275,11 +302,11 @@ def create_app(service: WaterService | None = None) -> FastAPI:
     # -------------------------------------------------------------- sensors (synthetic)
     @app.post("/api/sensors/pressure-flow", tags=["W1 pressure-flow"])
     def pressure_flow(body: PressureFlowIn):
-        return guard(svc.w1.ingest, body.asset_id, body.pressure_kpa, body.flow_lps, body.observed_at)
+        return guard(svc.w1.ingest, body.asset_id, body.pressure_kpa, body.flow_lps, body.observed_at, body.observation_id)
 
     @app.post("/api/sensors/quality", tags=["W2 water-quality"])
     def quality(body: QualityIn):
-        return guard(svc.w2.ingest, body.asset_id, body.values, body.observed_at)
+        return guard(svc.w2.ingest, body.asset_id, body.values, body.observed_at, body.observation_id)
 
     @app.post("/api/sensors/hydrant", tags=["W1 pressure-flow"])
     def hydrant(body: HydrantIn):
@@ -306,6 +333,20 @@ def create_app(service: WaterService | None = None) -> FastAPI:
     def maintenance():
         with svc.lock:
             return svc.w4.requests()
+
+    @app.get("/api/maintenance/{request_id}/recovery", tags=["W4 maintenance-dispatch"])
+    def recovery(request_id: str):
+        return guard(svc.w4.recovery, request_id)
+
+    @app.post("/api/maintenance/{request_id}/retry-route", tags=["W4 maintenance-dispatch"])
+    def retry_route(request_id: str, body: RouteRetry, x_api_key: Optional[str] = Header(default=None)):
+        key = settings.operator_key
+        if (not key.strip() or not key.isascii() or not (x_api_key or "").isascii()
+                or key in settings.inbound_api_keys or key == getattr(svc.transport, "api_key", None)
+                or key in (settings.hub_api_key, settings.hub_webhook_api_key, "dev-water-key")
+                or not matches_key(x_api_key, key)):
+            raise HTTPException(403, "A separate local maintenance operator key is required.")
+        return guard(svc.w4.retry_route, request_id, body.expected_task_id)
 
     @app.post("/api/maintenance/{request_id}/complete", tags=["W4 maintenance-dispatch"])
     def complete(request_id: str):
