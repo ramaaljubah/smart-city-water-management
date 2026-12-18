@@ -1,7 +1,7 @@
 :root{
   color-scheme:dark;
-  --bg:#0b1220; --sidebar:#101b2d; --panel:#142238; --panel2:#192b42; --line:#26364b;
-  --inset:#101c2e; --text:#f1f5f9; --muted:#a0aec2; --water:#22d3ee; --blue:#65a6ff;
+  --bg:#101929; --sidebar:#152236; --panel:#192941; --panel2:#1e324b; --line:#2b3d54;
+  --inset:#152337; --text:#f1f5f9; --muted:#a0aec2; --water:#22d3ee; --blue:#65a6ff;
   --ok:#4ade80; --warn:#fbbf54; --bad:#ff7c87; --crit:#ef4444; --violet:#b5a2ff;
   --radius:12px; --mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
 }
