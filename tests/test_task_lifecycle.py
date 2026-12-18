@@ -227,7 +227,34 @@ def test_exhausted_retries_remain_recorded_and_never_repeat_the_task(fake_hub):
     assert record["attempts"] == 4 and record["outcome"] == "failed" and record["next_attempt_at"] is None
     assert [env for _, env in hub.posts if env["message_type"] == "task_request"] == [request] * 4
     assert task(svc, request)["state"] == "timeout"
+    assert task(svc, request)["resolution_status"] == "reconciliation_required"
     assert svc.db.scalar("SELECT COUNT(*) FROM decisions WHERE decision='HOLD'") == 1
+
+
+def test_exhausted_task_delivery_can_be_reconciled_with_original_ids(fake_hub, monkeypatch):
+    from water_app.config import settings
+    monkeypatch.setattr(settings, "task_timeout_seconds", 10000)
+    hub, make_service = fake_hub
+    svc = make_service()
+    request = request_capacity(svc)
+    hub.task_request_status = 503
+    for delay in (0, 2, 10, 30):
+        if delay:
+            clock.advance(seconds=delay)
+        svc.transport.poll_once()
+    record = svc.db.one("SELECT * FROM hub_delivery_attempts WHERE message_id=?", (request["message_id"],))
+    assert record["outcome"] == "failed" and record["resolution_status"] == "reconciliation_required"
+    assert task(svc, request)["state"] == "requested"
+
+    hub.task_request_status = 202
+    svc.transport.requeue_task(request["message_id"])
+    svc.transport.poll_once()
+    sent = svc.db.one("SELECT * FROM hub_delivery_attempts WHERE message_id=?", (request["message_id"],))
+    assert sent["attempts"] == 5 and sent["outcome"] == "sent" and sent["resolution_status"] == "confirmed"
+    requests = [env for path, env in hub.posts if path == "/v1/events" and env["message_type"] == "task_request"]
+    assert requests == [request] * 5
+    assert (requests[-1]["message_id"], requests[-1]["task_id"], requests[-1]["correlation_id"]) == (
+        request["message_id"], request["task_id"], request["correlation_id"])
 
 
 def test_w4_waits_for_final_transportation_route_status(fake_hub):

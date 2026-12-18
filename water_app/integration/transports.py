@@ -31,7 +31,7 @@ if TYPE_CHECKING:  # pragma: no cover
 log = logging.getLogger("water.transport")
 RETRY_DELAYS = (2, 10, 30)
 EVENT_DELIVERY_FIELDS = ("message_id, status, attempts, queued_at, last_attempt_at, next_attempt_at, accepted_at, "
-                         "http_status, last_failure_reason, last_failure_at")
+                         "http_status, last_failure_reason, last_failure_at, resolution_status")
 
 
 class MockTransport:
@@ -139,6 +139,8 @@ class HubTransport:
                 return status, False, None, None
         if 200 <= status < 300:
             return status, True, f"HTTP {status} did not confirm the message ID and acceptance.", None
+        if status == 409:
+            return status, False, "Hub reported a duplicate/conflicting message ID without confirming delivery.", None
         transient = status in (408, 429) or 500 <= status < 600
         return status, transient, f"POST /v1/events returned HTTP {status}.", response.headers.get("Retry-After")
 
@@ -179,6 +181,12 @@ class HubTransport:
             if valid_incident_id(incident_id):
                 return incident_id
             self.last_error = "POST /v1/incidents: Hub did not return a valid incident ID."
+        elif response is not None and response.status_code == 409:
+            raise Rejection("CONFLICT", "Hub reported a duplicate/conflicting incident message ID.", 409)
+        elif (response is not None and 400 <= response.status_code < 500
+              and response.status_code not in (408, 429)):
+            raise Rejection("REJECTED", f"POST /v1/incidents returned HTTP {response.status_code}.",
+                            response.status_code)
         raise Rejection("SERVICE_UNAVAILABLE", self.last_error or "Hub incident creation failed.", 503)
 
     def poll_once(self) -> int:
@@ -319,19 +327,27 @@ class HubTransport:
         slot = row["retry_slot"] + (row["status"] != "sending")
         self.db.update("hub_event_outbox", "message_id", message_id, {
             "status": "sending", "attempts": row["attempts"] + 1, "retry_slot": slot,
-            "last_attempt_at": clock.iso(clock.instant()), "next_attempt_at": None})
+            "last_attempt_at": clock.iso(clock.instant()), "next_attempt_at": None,
+            "resolution_status": "reconciliation_required"})
         status, transient, failure, retry_after = self._submit_event(row["envelope"])
         now = clock.instant()
         changes: dict = {"http_status": status}
         if failure is None:
-            changes.update(status="accepted", accepted_at=clock.iso(now))
+            changes.update(status="accepted", accepted_at=clock.iso(now), resolution_status="confirmed")
         else:
             changes.update(status="failed", last_failure_reason=failure, last_failure_at=clock.iso(now))
             if transient and slot <= len(RETRY_DELAYS):
                 due = now + timedelta(seconds=RETRY_DELAYS[slot - 1])
                 retry_at = self._retry_after_time(retry_after, now)
-                changes.update(status="retry", next_attempt_at=clock.iso(max(due, retry_at or now)))
+                changes.update(status="retry", next_attempt_at=clock.iso(max(due, retry_at or now)),
+                               resolution_status="pending")
+            elif transient:
+                changes["resolution_status"] = "reconciliation_required"
+            elif status == 409:
+                changes["resolution_status"] = "reconciliation_required"
             else:
+                changes["resolution_status"] = "failed"
+            if (transient and slot > len(RETRY_DELAYS)) or status == 409:
                 log.warning("Hub event delivery requires reconciliation for message %s (%s)", message_id, failure)
         self.db.update("hub_event_outbox", "message_id", message_id, changes)
 
@@ -357,7 +373,36 @@ class HubTransport:
             if status != "failed":
                 raise Rejection("CONFLICT", "Only failed event deliveries can be requeued.", 409)
             self.db.update("hub_event_outbox", "message_id", message_id,
-                           {"status": "queued", "retry_slot": 0, "next_attempt_at": None})
+                           {"status": "queued", "retry_slot": 0, "next_attempt_at": None,
+                            "resolution_status": "pending"})
+
+    def requeue_task(self, message_id: str) -> None:
+        """Retry an unresolved queued TASK envelope with its original IDs."""
+        with self.service_lock, self.db.transaction():
+            row = self.db.one("SELECT envelope FROM hub_outbox WHERE hub_url=? AND message_id=?",
+                              (self.hub_url, message_id))
+            if not row or not row["envelope"].get("message_type", "").startswith("task_"):
+                raise Rejection("CONFLICT", "Only an unresolved queued TASK message can be retried.", 409)
+            task = (self.db.one("SELECT state FROM tasks WHERE task_id=? AND role='requester'",
+                                (row["envelope"].get("task_id"),))
+                    if row["envelope"]["message_type"] == "task_request" else None)
+            delivery = self.db.one("SELECT resolution_status FROM hub_delivery_attempts WHERE message_id=?",
+                                   (message_id,))
+            if ((row["envelope"]["message_type"] == "task_request" and
+                 (not task or task["state"] != "requested")) or not delivery or
+                    delivery["resolution_status"] not in ("failed", "reconciliation_required")):
+                raise Rejection("CONFLICT", "Task delivery is not eligible for operator reconciliation.", 409)
+            self.db.update("hub_delivery_attempts", "message_id", message_id,
+                           {"outcome": "retry", "resolution_status": "pending", "retry_slot": 0,
+                            "next_attempt_at": None})
+
+    def retry_delivery(self, message_id: str) -> None:
+        event = self.db.one("SELECT 1 FROM hub_event_outbox WHERE hub_url=? AND message_id=?",
+                            (self.hub_url, message_id))
+        if event:
+            self.requeue_event(message_id)
+        else:
+            self.requeue_task(message_id)
 
     def add_event_delivery_status(self, messages: list[dict]) -> None:
         events = [row for row in messages if row["direction"] == "out"
@@ -374,7 +419,7 @@ class HubTransport:
     def _flush_outbox(self) -> bool:
         with self.service_lock:
             rows = self.db.all(
-                "SELECT o.seq, o.envelope, a.attempts, a.next_attempt_at, a.outcome "
+                "SELECT o.seq, o.envelope, a.attempts, a.retry_slot, a.next_attempt_at, a.outcome "
                 "FROM hub_outbox o LEFT JOIN hub_delivery_attempts a USING(message_id) "
                 "WHERE o.hub_url=? ORDER BY o.seq", (self.hub_url,))
             blocked_tasks = set()
@@ -410,23 +455,38 @@ class HubTransport:
         if row["next_attempt_at"] and now < parse_time(row["next_attempt_at"]):
             return False
         attempts = (row["attempts"] or 0) + 1
+        retry_slot = (row["retry_slot"] or 0) + (row["outcome"] != "sending")
+        task_id = env.get("task_id")
+        self.db.insert("hub_delivery_attempts", {"message_id": env["message_id"], "attempts": attempts,
+                       "retry_slot": retry_slot, "last_attempt_at": clock.iso(), "next_attempt_at": None,
+                       "outcome": "sending", "resolution_status": "reconciliation_required"}, replace=True)
         receipt = self._post_event(env)
         status = receipt["http_status"]
         next_attempt = None
         if status == 202:
             outcome = "sent"
-        elif status == 503 and attempts <= len(RETRY_DELAYS):
+            resolution = "confirmed"
+        elif status == 503 and retry_slot <= len(RETRY_DELAYS):
             outcome = "retry"
-            next_attempt = clock.iso(clock.now() + timedelta(seconds=RETRY_DELAYS[attempts - 1]))
+            resolution = "pending"
+            next_attempt = clock.iso(clock.now() + timedelta(seconds=RETRY_DELAYS[retry_slot - 1]))
+        elif status == 409:
+            outcome = "failed"
+            resolution = "reconciliation_required"
         else:
             outcome = "failed"
+            resolution = "reconciliation_required" if status == 503 else "failed"
         with self.db.transaction():
             self.db.insert("hub_delivery_attempts", {"message_id": env["message_id"], "attempts": attempts,
                            "last_attempt_at": clock.iso(), "next_attempt_at": next_attempt,
-                           "http_status": status, "outcome": outcome}, replace=True)
+                           "http_status": status, "outcome": outcome,
+                           "resolution_status": resolution, "retry_slot": retry_slot}, replace=True)
             if outcome == "sent":
                 self.db.delete_hub_outbox_entry(row["seq"])
-            elif 400 <= status < 500 and env["message_type"] == "task_request":
+                if env["message_type"] == "task_request":
+                    self.db.update("tasks", "task_id", task_id, {"resolution_status": "confirmed"})
+            elif (400 <= status < 500 and status != 409
+                  and env["message_type"] == "task_request"):
                 self.adapter.task_delivery_rejected(env["task_id"], receipt["error"])
         return outcome == "sent"
 
@@ -469,4 +529,26 @@ class HubTransport:
             status["event_delivery"] = None
         else:
             status["event_delivery"] = {row["status"]: row["count"] for row in counts}
+        status["delivery_resolution"] = self.db.all(
+            "SELECT resolution_status, COUNT(*) AS count FROM hub_event_outbox WHERE hub_url=? "
+            "GROUP BY resolution_status", (self.hub_url,))
+        status["task_delivery_resolution"] = self.db.all(
+            "SELECT resolution_status, COUNT(*) AS count FROM hub_delivery_attempts "
+            "WHERE resolution_status!='confirmed' GROUP BY resolution_status")
+        status["reply_delivery_resolution"] = self.db.all(
+            "SELECT a.resolution_status, COUNT(*) AS count FROM hub_delivery_attempts a "
+            "JOIN hub_outbox o USING(message_id) WHERE o.hub_url=? AND a.resolution_status!='confirmed' "
+            "GROUP BY a.resolution_status", (self.hub_url,))
+        status["unresolved_tasks"] = self.db.all(
+            "SELECT task_id, task_type, state, resolution_status, reason_code, correlation_id, incident_id "
+            "FROM tasks WHERE role='requester' AND resolution_status IN ('failed','reconciliation_required') "
+            "ORDER BY created_at")
+        status["unresolved_workflows"] = self.adapter.work.unresolved()
+        attention_states = {"failed", "reconciliation_required"}
+        status["delivery_attention"] = (
+            any(row["resolution_status"] in attention_states for row in status["delivery_resolution"])
+            or any(row["resolution_status"] in attention_states for row in status["task_delivery_resolution"])
+            or any(row["resolution_status"] in attention_states for row in status["unresolved_workflows"])
+            or any(row["resolution_status"] in attention_states for row in status["unresolved_tasks"])
+        )
         return status

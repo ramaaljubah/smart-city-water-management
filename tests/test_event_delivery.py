@@ -90,6 +90,7 @@ def test_503_retry_preserves_envelope_and_poll_success_keeps_failure_visible(del
     event = publish(svc)
     failed = record(svc, event)
     assert failed["status"] == "retry" and failed["http_status"] == 503 and failed["attempts"] == 1
+    assert failed["resolution_status"] == "pending"
     assert parse_time(failed["next_attempt_at"]) == clock.instant() + timedelta(seconds=2)
     svc.transport.poll_once()
     assert svc.transport.polling_ready and svc.transport.cursor == hub.next_cursor
@@ -102,6 +103,7 @@ def test_503_retry_preserves_envelope_and_poll_success_keeps_failure_visible(del
     svc.transport.poll_once()
     sent = record(svc, event)
     assert sent["status"] == "accepted" and sent["attempts"] == 2 and sent["http_status"] == 202
+    assert sent["resolution_status"] == "confirmed"
     assert sent["last_failure_reason"] == failed["last_failure_reason"]
     assert posts == [event, event] and sent["envelope"] == event
 
@@ -120,12 +122,18 @@ def test_exhaustion_is_durable_and_can_be_reconciled_after_restart(delivery):
         assert record(svc, event)["attempts"] == attempt
     failure = record(svc, event)
     assert failure["status"] == "failed" and failure["next_attempt_at"] is None
+    assert failure["resolution_status"] == "reconciliation_required"
     assert failure["last_failure_at"] and failure["last_failure_reason"]
     svc.db.conn.close()
     svc = start()
     svc.transport.poll_once()
     assert record(svc, event) == failure and posts == [event] * 4
     assert svc.transport.status()["event_delivery"].get("failed") == 1
+    resolution = {row["resolution_status"]: row["count"]
+                  for row in svc.transport.status()["delivery_resolution"]}
+    assert resolution["reconciliation_required"] == 1 and resolution["confirmed"] >= 1
+    assert svc.transport.polling_ready
+    assert svc.transport.status()["delivery_attention"] is True
     svc.transport.requeue_event(event["message_id"])
     assert record(svc, event)["status"] == "queued"
     svc.transport.poll_once()
@@ -185,6 +193,7 @@ def test_permanent_rejections_remain_visible_without_automatic_retry(delivery, s
     svc.transport.poll_once()
     row = record(svc, event)
     assert row["status"] == "failed" and row["http_status"] == status and row["attempts"] == 1
+    assert row["resolution_status"] == ("reconciliation_required" if status == 409 else "failed")
     assert row["accepted_at"] is None and row["next_attempt_at"] is None
     assert posts == [event]
 

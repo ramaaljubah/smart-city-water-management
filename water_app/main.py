@@ -269,7 +269,8 @@ def create_app(service: WaterService | None = None) -> FastAPI:
     def tasks():
         with svc.lock:
             return svc.db.all("SELECT task_id, relationship_id, task_type, role, water_agent, counterpart, state, reason_code, "
-                              "correlation_id, incident_id, created_at, updated_at FROM tasks ORDER BY created_at DESC")
+                              "correlation_id, incident_id, created_at, updated_at, resolution_status "
+                              "FROM tasks ORDER BY created_at DESC")
 
     @app.post("/api/tasks/sweep", tags=["logs"])
     def sweep():

@@ -557,6 +557,7 @@ class IntegrationAdapter:
             if mt == "task_ack":
                 changes["ack"] = env
                 changes["state"] = "accepted" if env["status"] == "accepted" else "rejected"
+                changes["resolution_status"] = "confirmed"
                 if env["status"] == "rejected":
                     changes["reason_code"] = env["payload"].get("reason_code")
             else:
@@ -601,7 +602,9 @@ class IntegrationAdapter:
             self._end_request(task, "failed", reason_code)
 
     def _end_request(self, task: dict, state: str, reason_code: str) -> None:
-        changes = {"state": state, "reason_code": reason_code, "updated_at": clock.iso()}
+        resolution = "reconciliation_required" if state == "timeout" else "failed"
+        changes = {"state": state, "reason_code": reason_code, "updated_at": clock.iso(),
+                   "resolution_status": resolution}
         self.db.update("tasks", "task_id", task["task_id"], changes)
         task.update(changes)
         callback = self.task_callbacks.get(task["task_type"])

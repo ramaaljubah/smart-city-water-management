@@ -51,21 +51,46 @@ curl -X POST localhost:8005/v1/events -H 'X-API-Key: dev-water-key' -H 'Content-
 
 In Hub mode, the `accepted` flag for an outbound event or agent activity in `/api/messages` records local validation. Its `delivery`
 object records `queued`, `sending`, `retry`, `accepted`, or `failed`, along with attempts, timestamps, HTTP
-status, and the last failure. `delivery.status` becomes `accepted` after a matching HTTP 202 Hub receipt.
+status, the last failure, and `resolution_status` (`pending`, `confirmed`, `failed`, or
+`reconciliation_required`). `delivery.status` becomes `accepted` after a matching HTTP 202 Hub receipt.
 Older messages without a delivery record have `delivery: null`.
-`/health` includes counts by delivery status under `transport.event_delivery`, independently of polling readiness.
+`/health` includes counts by delivery status under `transport.event_delivery` and by resolution under
+`transport.delivery_resolution`, `transport.task_delivery_resolution` and
+`transport.reply_delivery_resolution`. It also lists unresolved requester tasks and workflows. A successful
+poll means the Hub event feed was read and checkpointed; it does not mean every outbound delivery or task response
+was resolved. `transport.delivery_attention` remains true when a delivery or workflow is failed or requires
+reconciliation. Task rows expose their separate `resolution_status`. A requester task that reaches its ACK deadline
+retains state `timeout` and is marked `reconciliation_required`; it is not automatically sent again after the Hub
+has confirmed the original request.
 
 `/api/activity` records startup once per agent in the local database. For a handoff or inbound envelope,
 the receiving activity's `related_message_id` identifies the original message. Activity and task status
 are separate. The `task_id` in a receiving activity links to the associated task when one exists.
 
 Transient failures retry the original envelope after 2, 10, and 30 seconds. A valid `Retry-After` can delay a
-scheduled retry. After resolving the cause of a failed delivery, use the same Hub configuration and SQLite
-path as the running service to requeue the original message ID. Its poller will send it again.
+scheduled retry. After resolving the cause of a failed event delivery, use the same Hub configuration and SQLite
+path as the running service to requeue the original message ID. For an exhausted but still queued TASK envelope,
+call `requeue_task(message_id)`. Both operations retain the stored envelope, message ID, task ID and correlation ID;
+the Hub receives only the existing V3.0 `POST /v1/events` operation. Do not create a replacement task to recover
+an uncertain delivery. A timed-out task whose Hub receipt was already confirmed stays visible for reconciliation
+and is not resent automatically, since V3.0 provides no task lookup endpoint.
 
 ```powershell
 python -B -c "import sys; from water_app.service import WaterService; WaterService(mode='hub').transport.requeue_event(sys.argv[1])" '<message_id>'
 ```
+
+For an exhausted queued task delivery, use the same Hub URL, credentials and SQLite database:
+
+```powershell
+python -B -c "import sys; from water_app.service import WaterService; WaterService(mode='hub').transport.requeue_task(sys.argv[1])" '<message_id>'
+```
+
+An exhausted incident `POST /v1/incidents` workflow remains in `/api/workflows/unresolved` with
+`resolution_status: reconciliation_required`. Once the connection or Hub issue is resolved, an operator with
+the existing service instance can call `svc.adapter.work.retry_failed(message_id)`. This replays the persisted
+incident body and its original message and correlation IDs, then resumes its local effects exactly once. Hub-side
+deduplication of incident creation must be verified in the live integration; this module does not invent a lookup
+or reconciliation endpoint.
 
 ## Synthetic sensors and agent actions
 

@@ -25,7 +25,8 @@ class WorkflowRecovery:
         self.db.insert("workflow_jobs", {
             "message_id": envelope["message_id"], "scope": self.scope, "kind": kind, "agent": agent,
             "zone_id": reading.get("zone_id", context.get("zone_id")), "asset_id": reading.get("asset_id"),
-            "envelope": envelope, "context": context, "state": "pending"})
+            "envelope": envelope, "context": context, "state": "pending",
+            "resolution_status": "pending"})
 
     def schedule(self, mid):
         if self.children is not None:
@@ -37,8 +38,8 @@ class WorkflowRecovery:
     def unresolved(self):
         return self.db.all(
             "SELECT w.message_id, w.kind, w.agent, w.zone_id, w.asset_id, w.state, w.attempts, "
-            "w.next_attempt_at, w.last_error, m.correlation_id, m.incident_id, m.status AS message_status "
-            "FROM workflow_jobs w JOIN messages m ON m.message_id=w.message_id AND m.direction='out' "
+            "w.next_attempt_at, w.last_error, m.correlation_id, m.incident_id, m.status AS message_status, "
+            "w.resolution_status FROM workflow_jobs w JOIN messages m ON m.message_id=w.message_id AND m.direction='out' "
             "WHERE w.state!='completed' ORDER BY w.rowid")
 
     def pending_incident(self, agent, asset):
@@ -85,7 +86,7 @@ class WorkflowRecovery:
         """Explicit operator retry after exhaustion, preserving the original identity."""
         with self.db.transaction():
             changed = self.db.conn.execute(
-                "UPDATE workflow_jobs SET attempts=0, state='pending' WHERE message_id=? AND scope=? "
+                "UPDATE workflow_jobs SET attempts=0, state='pending', resolution_status='pending' WHERE message_id=? AND scope=? "
                 "AND state='failed' AND next_attempt_at IS NULL", (mid, self.scope))
         if changed.rowcount:
             self.execute(mid)
@@ -97,6 +98,7 @@ class WorkflowRecovery:
         if message["accepted"]:
             return message["incident_id"]
         # No open transaction across the POST. A crash here replays the original body.
+        self.db.update("workflow_jobs", "message_id", mid, {"resolution_status": "reconciliation_required"})
         iid = self.transport.create_incident(row["envelope"])
         if self.transport.name == "hub":
             if not valid_incident_id(iid):
@@ -105,6 +107,7 @@ class WorkflowRecovery:
                 raise ValueError("Hub incident ID already belongs to another workflow")
         self.db.update("messages", "message_id", mid, {"status": "confirmed" if iid else "local_mock",
                                                        "accepted": 1, "incident_id": iid, "errors": []})
+        self.db.update("workflow_jobs", "message_id", mid, {"resolution_status": "confirmed"})
         return iid
 
     @contextmanager
@@ -164,11 +167,14 @@ class WorkflowRecovery:
             return
         if not retry_local and row["next_attempt_at"] and parse_time(row["next_attempt_at"]) > clock.instant():
             return
+        interrupted = row["state"] == "processing"
         attempt = row["attempts"] + 1
-        self.db.update("workflow_jobs", "message_id", mid, {"state": "processing", "attempts": attempt,
-                                                            "next_attempt_at": None})
         agent, env, ctx = row["agent"], row["envelope"], row["context"]
         incident = row["kind"] == "incident"
+        self.db.update("workflow_jobs", "message_id", mid, {
+            "state": "processing", "attempts": attempt, "next_attempt_at": None,
+            "resolution_status": ("reconciliation_required" if interrupted and incident
+                                  and self.transport.name == "hub" else row["resolution_status"])})
         result = None
         try:
             if incident:
@@ -181,16 +187,27 @@ class WorkflowRecovery:
                     if agent == "W1" and ctx.get("report", {}).get("origin") == "citizen":
                         self.report_result(ctx["report"], ctx["outcome"])
                     self.adapter.record_receiving_activity(agent, env, "handoff_received", "active")
-                self.db.update("workflow_jobs", "message_id", mid, {"state": "completed", "last_error": None})
+                self.db.update("workflow_jobs", "message_id", mid, {"state": "completed", "last_error": None,
+                                                                     "resolution_status": "confirmed"})
                 if incident:
                     self.world.refresh_service(row["zone_id"])
         except Exception as exc:
             delay = RETRY_DELAYS[attempt - 1] if attempt <= len(RETRY_DELAYS) else None
             retry = clock.iso(clock.instant() + timedelta(seconds=delay)) if delay else None
             error = type(exc).__name__ + ": " + str(exc)[:240]
+            from .adapter import Rejection
+            incident_confirmed = bool(incident and self.db.scalar(
+                "SELECT accepted FROM messages WHERE message_id=? AND channel='incident'", (mid,)))
+            hub_uncertain = incident and self.transport.name == "hub" and not incident_confirmed and (
+                not isinstance(exc, Rejection) or exc.reason_code in ("SERVICE_UNAVAILABLE", "CONFLICT")
+            )
+            resolution = ("confirmed" if incident_confirmed else
+                          "reconciliation_required" if delay is None and hub_uncertain else
+                          "failed" if delay is None else "pending")
             with self.db.transaction():
                 self.db.update("workflow_jobs", "message_id", mid, {"state": "failed", "last_error": error,
-                                                                    "next_attempt_at": retry})
+                                                                    "next_attempt_at": retry,
+                                                                    "resolution_status": resolution})
                 if incident:
                     self.db.conn.execute("UPDATE messages SET status=?, errors=json_array(?) "
                                          "WHERE message_id=? AND channel='incident' AND accepted=0",

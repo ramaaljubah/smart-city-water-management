@@ -65,7 +65,8 @@ CREATE TABLE IF NOT EXISTS reports (
 CREATE TABLE IF NOT EXISTS workflow_jobs (
   message_id TEXT PRIMARY KEY, scope TEXT NOT NULL, kind TEXT NOT NULL,
   agent TEXT NOT NULL, zone_id TEXT, asset_id TEXT, envelope TEXT NOT NULL, context TEXT NOT NULL,
-  state TEXT NOT NULL, attempts INTEGER NOT NULL DEFAULT 0, next_attempt_at TEXT, last_error TEXT);
+  state TEXT NOT NULL, attempts INTEGER NOT NULL DEFAULT 0, next_attempt_at TEXT, last_error TEXT,
+  resolution_status TEXT NOT NULL DEFAULT 'pending');
 CREATE INDEX IF NOT EXISTS ix_workflow_open ON workflow_jobs(scope, state, kind);
 CREATE UNIQUE INDEX IF NOT EXISTS ix_workflow_incident ON workflow_jobs(agent, asset_id)
   WHERE kind='incident' AND state!='completed';
@@ -79,7 +80,7 @@ CREATE TABLE IF NOT EXISTS tasks (
   task_id TEXT PRIMARY KEY, relationship_id TEXT, task_type TEXT, role TEXT,
   water_agent TEXT, counterpart TEXT, state TEXT, reason_code TEXT, correlation_id TEXT,
   incident_id TEXT, request TEXT, ack TEXT, result TEXT, context TEXT,
-  created_at TEXT, updated_at TEXT);
+  created_at TEXT, updated_at TEXT, resolution_status TEXT NOT NULL DEFAULT 'pending');
 CREATE TABLE IF NOT EXISTS agent_activity (
   seq INTEGER PRIMARY KEY AUTOINCREMENT, agent_id TEXT, counterpart TEXT, action TEXT,
   summary TEXT, status TEXT, correlation_id TEXT, incident_id TEXT, message_id TEXT, created_at TEXT,
@@ -105,12 +106,14 @@ CREATE TABLE IF NOT EXISTS hub_outbox (
   message_id TEXT NOT NULL UNIQUE, envelope TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS hub_delivery_attempts (
   message_id TEXT PRIMARY KEY, attempts INTEGER NOT NULL, last_attempt_at TEXT,
-  next_attempt_at TEXT, http_status INTEGER, outcome TEXT NOT NULL);
+  next_attempt_at TEXT, http_status INTEGER, outcome TEXT NOT NULL,
+  resolution_status TEXT NOT NULL DEFAULT 'pending', retry_slot INTEGER NOT NULL DEFAULT 0);
 CREATE TABLE IF NOT EXISTS hub_event_outbox (
   message_id TEXT PRIMARY KEY, hub_url TEXT NOT NULL, envelope TEXT NOT NULL,
   status TEXT NOT NULL, attempts INTEGER NOT NULL DEFAULT 0, retry_slot INTEGER NOT NULL DEFAULT 0,
   queued_at TEXT NOT NULL, last_attempt_at TEXT, next_attempt_at TEXT, accepted_at TEXT,
-  http_status INTEGER, last_failure_reason TEXT, last_failure_at TEXT);
+  http_status INTEGER, last_failure_reason TEXT, last_failure_at TEXT,
+  resolution_status TEXT NOT NULL DEFAULT 'pending');
 CREATE INDEX IF NOT EXISTS ix_hub_event_outbox_status ON hub_event_outbox(hub_url, status);
 """
 
@@ -144,6 +147,21 @@ class Database:
                 self.conn.execute("DROP TABLE energy_status_legacy")
             self.conn.execute(ENERGY_STATUS)
             self.conn.execute(ENERGY_SCOPE_INDEX)
+            # Local recovery annotations are additive and do not alter V3.0 envelopes.
+            for table, field, declaration in (("workflow_jobs", "resolution_status", "TEXT NOT NULL DEFAULT 'pending'"),
+                                              ("hub_delivery_attempts", "resolution_status", "TEXT NOT NULL DEFAULT 'pending'"),
+                                              ("hub_event_outbox", "resolution_status", "TEXT NOT NULL DEFAULT 'pending'"),
+                                              ("tasks", "resolution_status", "TEXT NOT NULL DEFAULT 'pending'"),
+                                              ("hub_delivery_attempts", "retry_slot", "INTEGER NOT NULL DEFAULT 0")):
+                columns = {row["name"] for row in self.conn.execute(f"PRAGMA table_info({table})")}
+                if field not in columns:
+                    self.conn.execute(f"ALTER TABLE {table} ADD COLUMN {field} {declaration}")
+            self.conn.execute("UPDATE hub_event_outbox SET resolution_status='confirmed' WHERE status='accepted'")
+            self.conn.execute("UPDATE hub_event_outbox SET resolution_status='failed' WHERE status='failed' AND http_status BETWEEN 400 AND 499 AND http_status NOT IN (408, 429)")
+            self.conn.execute("UPDATE hub_event_outbox SET resolution_status='reconciliation_required' WHERE status='failed' AND resolution_status='pending'")
+            self.conn.execute("UPDATE hub_delivery_attempts SET resolution_status='confirmed' WHERE outcome='sent'")
+            self.conn.execute("UPDATE hub_delivery_attempts SET resolution_status='reconciliation_required' WHERE outcome='failed' AND (http_status IS NULL OR http_status=503)")
+            self.conn.execute("UPDATE hub_delivery_attempts SET resolution_status='failed' WHERE outcome='failed' AND http_status BETWEEN 400 AND 499 AND http_status NOT IN (408, 429)")
             activity_columns = {row["name"] for row in self.conn.execute("PRAGMA table_info(agent_activity)")}
             for field in ("related_message_id", "task_id"):
                 if field not in activity_columns:
