@@ -55,3 +55,42 @@ def test_sensor_api_triggers_agents(client):
 
 def test_unknown_scenario_404(client):
     assert client.post("/api/scenarios/SCN-nope/run").status_code == 404
+
+
+@pytest.mark.parametrize(("variant", "repair", "quality"), [
+    ("positive", "completed", "safe"),
+    ("negative", "route_unavailable", "unsafe"),
+])
+def test_combined_water_emergency_runs_all_five_agents(client, svc, variant, repair, quality):
+    result = client.post("/api/scenarios/SCN-water-emergency-01/run", params={"variant": variant}).json()
+    assert result["passed"], [check for check in result["checks"] if not check["passed"]]
+    assert result["scenario_id"] == "SCN-water-emergency-01"
+    assert svc.w4.requests()[0]["status"] == repair
+    assert svc.world.zone("ZONE-DEMO-01")["quality_state"] == quality
+    if variant == "positive":
+        assert svc.world.open_incident("leak", asset_id="PIPE-DEMO-01") is None
+        assert svc.world.open_incident("quality", zone_id="ZONE-DEMO-01") is None
+        assert svc.world.zone("ZONE-DEMO-01")["service_state"] == "normal"
+    else:
+        assert svc.world.open_incident("leak", asset_id="PIPE-DEMO-01") is not None
+        assert svc.world.open_incident("quality", zone_id="ZONE-DEMO-01") is not None
+        assert svc.world.zone("ZONE-DEMO-01")["service_state"] == "advisory"
+    actors = {activity["agent_id"] for activity in result["agent_activity"]}
+    assert {"water.pressure-flow", "water.water-quality", "water.distribution-load",
+            "water.maintenance-dispatch", "water.citizen-support"} <= actors
+    assert any(message["msg_key"] == "energy.capacity.assess" for message in result["messages"])
+    assert any(message["msg_key"] == "transportation.route.plan" for message in result["messages"])
+    assert any(decision["reason"] for decision in result["decisions"])
+    assert result["service_notices"]
+    if variant == "positive":
+        assert any("restored" in notice["message"].lower() for notice in result["service_notices"])
+    else:
+        assert any(notice["kind"] == "quality" for notice in result["service_notices"])
+
+
+def test_combined_emergency_reset_is_repeatable(client, svc):
+    for variant in ("negative", "positive"):
+        result = client.post("/api/scenarios/SCN-water-emergency-01/run", params={"variant": variant}).json()
+        assert result["passed"], result["checks"]
+    assert svc.world.zone("ZONE-DEMO-01")["quality_state"] == "safe"
+    assert svc.world.open_incident("leak", asset_id="PIPE-DEMO-01") is None

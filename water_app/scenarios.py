@@ -28,6 +28,8 @@ SCENARIOS = {
                           "accept": "12 vs 15 kW available; 20 vs 15 insufficient; expired source -> hold."},
     "SCN-city-learning": {"title": "City data learning lab", "rids": ["R19"],
                           "accept": "Aggregate zone data with labelled source; missing provenance rejected."},
+    "SCN-water-emergency-01": {"title": "Combined water emergency", "rids": ["R03", "R14", "R20", "R22"],
+                               "accept": "Leak and unsafe quality verified; distribution held; route and capacity determine repair; quality restores only after two fresh normal samples."},
 }
 
 
@@ -76,6 +78,12 @@ class Run:
         row["evidence"] = "local-mock (not a joint partner test)" if self.svc.mode == "mock" else "hub"
         row["messages"] = self.svc.db.all("SELECT seq, direction, channel, relationship_id, msg_key, message_type, status, "
                                           "source_agent_id, target, accepted, errors FROM messages ORDER BY seq")
+        row["agent_activity"] = self.svc.db.all(
+            "SELECT a.*, m.envelope FROM agent_activity a LEFT JOIN messages m ON m.message_id=a.message_id ORDER BY a.seq")
+        row["decisions"] = self.svc.db.all("SELECT * FROM decisions ORDER BY seq")
+        row["service_notices"] = self.svc.db.all(
+            "SELECT zone_id, kind, message, service_state, restoration_eta, incident_id, source_agent, created_at "
+            "FROM service_notices ORDER BY seq")
         return row
 
 
@@ -320,10 +328,87 @@ def city_learning(svc: WaterService, r: Run) -> None:
             svc.db.scalar("SELECT COUNT(*) FROM partner_inbox WHERE partner='ED1' AND outcome='consumed'") == 1)
 
 
+def combined_water_emergency(svc: WaterService, r: Run) -> None:
+    """Run the real five-agent leak, quality, distribution and dispatch workflows."""
+    P = svc.partners
+    fail = r.variant == "negative"
+    if fail:
+        P.policy["T5.route"] = "no_route"
+        P.policy["E5.available_kw"] = 8
+    P.e1_publish_supply(correlation_id=r.cid)
+    svc.w3.publish_irrigation_availability("ZONE-DEMO-01", r.cid)
+    leak = svc.w1.ingest("PIPE-DEMO-01", 200, 18)
+    leak = svc.w1.ingest("PIPE-DEMO-01", 195, 19)
+    r.check("W1 verified leak from two abnormal readings", leak["status"] == "leak_verified", str(leak))
+
+    quality = svc.w2.ingest("PIPE-DEMO-01", {"turbidity_ntu": 8})
+    r.check("W2 raised a major turbidity alert", quality.get("status") == "alert" and quality.get("severity") == "major", str(quality))
+    zone = svc.world.zone("ZONE-DEMO-01")
+    r.check("W3 withheld irrigation while quality is unsafe", zone["quality_state"] == "unsafe"
+            and zone["available_m3"] == 8 and any(
+                e["envelope"]["payload"]["available_m3"] is None
+                for e in r.events("water.irrigation.availability")))
+    cap = r.task("energy.capacity.assess")
+    if fail:
+        # W3's actual leak hand-off has already requested the 12 kW pump assessment.
+        cap = r.task("energy.capacity.assess")
+        r.check("E5 capacity is insufficient for redistribution", cap and cap["state"] == "completed"
+                and cap["result"]["payload"]["capacity_state"] == "insufficient", str(cap and cap["state"]))
+        r.check("W3 held redistribution because capacity is insufficient",
+                any(d["decision"] == "HOLD" and "insufficient" in d["reason"].lower()
+                    for d in r.decisions("water.distribution-load")))
+    else:
+        r.check("E5 capacity is sufficient for redistribution", cap and cap["state"] == "completed"
+                and cap["result"]["payload"]["capacity_state"] == "available", str(cap and cap["state"]))
+        r.check("W3 planned simulated redistribution", any(
+            d["decision"] == "PLAN_REDISTRIBUTION" for d in r.decisions("water.distribution-load")))
+
+    mr = svc.w4.requests()[0]
+    route = r.task("transportation.route.plan")
+    if fail:
+        r.check("T5 rejected repair route with NO_ROUTE", route and route["state"] == "rejected"
+                and route["reason_code"] == "NO_ROUTE")
+        r.check("W4 preserved held repair and open leak", mr["status"] == "route_unavailable"
+                and svc.world.open_incident("leak", asset_id="PIPE-DEMO-01") is not None)
+        r.check("W2 advisory remains active and W5 warns citizens",
+                svc.world.open_incident("quality", zone_id="ZONE-DEMO-01") is not None
+                and svc.world.zone("ZONE-DEMO-01")["service_state"] == "advisory"
+                and any(n["kind"] == "quality" for n in svc.w5.public_status()["notices"]))
+        return
+
+    r.check("T5 supplied a route avoiding the closed segment", route and route["state"] == "completed"
+            and route["result"]["payload"].get("route_id"))
+    r.check("W4 dispatched a crew on the approved route", mr["status"] == "crew_en_route" and mr["route"] is not None)
+    if mr["status"] != "crew_en_route":
+        return
+    simulate_repair(svc, mr["request_id"])
+    r.check("Repair closed out without clearing active quality advisory",
+            svc.world.open_incident("leak", asset_id="PIPE-DEMO-01") is None
+            and svc.world.open_incident("quality", zone_id="ZONE-DEMO-01") is not None
+            and svc.world.zone("ZONE-DEMO-01")["quality_state"] == "unsafe"
+            and svc.world.zone("ZONE-DEMO-01")["service_state"] == "advisory")
+    # Restoration is based on two independent fresh, complete normal samples.
+    baseline = {"turbidity_ntu": 0.4, "chlorine_mg_l": 0.8, "ph": 7.4}
+    first = svc.w2.ingest("PIPE-DEMO-01", baseline)
+    still_unsafe = svc.world.zone("ZONE-DEMO-01")["quality_state"] == "unsafe"
+    second = svc.w2.ingest("PIPE-DEMO-01", baseline)
+    r.check("One normal sample cannot clear the advisory", first["status"] != "restored" and still_unsafe)
+    r.check("W2 restored quality only after two fresh normal samples", second["status"] == "restored"
+            and svc.world.zone("ZONE-DEMO-01")["quality_state"] == "safe"
+            and svc.world.open_incident("quality", zone_id="ZONE-DEMO-01") is None, str(second))
+    r.check("W5 communicated the advisory and subsequent restoration",
+            any(n["kind"] == "quality" for n in svc.w5.public_status()["notices"])
+            and any("restored" in n["message"].lower() or "safe" in n["message"].lower()
+                    for n in svc.w5.public_status()["notices"]))
+    r.check("T2 closure and reopening messages completed",
+            r.task("transportation.road.closure.request")["state"] == "completed"
+            and r.task("transportation.road.reopen.request")["state"] == "completed")
+
+
 RUNNERS: dict[str, Callable] = {
     "SCN-water-road-01": water_road, "SCN-irrigation": irrigation, "SCN-building-fire": building_fire,
     "SCN-water-quality": water_quality, "SCN-drain-report": drain_report, "SCN-pump-capacity": pump_capacity,
-    "SCN-city-learning": city_learning,
+    "SCN-city-learning": city_learning, "SCN-water-emergency-01": combined_water_emergency,
 }
 
 
@@ -339,4 +424,6 @@ def run_scenario(svc: WaterService, scenario_id: str, variant: str = "positive",
         try:
             return Run(svc, scenario_id, variant).execute(RUNNERS[scenario_id])
         finally:
-            svc.partners.policy.update({"T2.closure": "approve_with_evidence", "T5.route": "ok", "E5.source_state": "valid"})
+            svc.partners.policy.update({"T2.closure": "approve_with_evidence", "T5.route": "ok",
+                                        "E5.source_state": "valid",
+                                        "E5.available_kw": svc.world.fx["energy_fixture"]["available_kw"]})

@@ -50,6 +50,19 @@ python -B -m uvicorn water_app.main:app --host 127.0.0.1 --port 8005
 Open `http://localhost:8005/` for the dashboard and `http://localhost:8005/docs` for interactive API documentation.
 Both addresses are local to the machine running the demo. Open `http://localhost:8005/health` to check that the server is ready.
 
+## Task 2.7 — combined five-agent water emergency
+
+Simulation Lab includes `SCN-water-emergency-01`. It reuses the V3.0 R03, R14, R20 and R22 workflows and the existing fixture IDs. W1 verifies a leak from two consecutive pressure/flow samples; W2 raises a major turbidity alert; W3 reduces modeled irrigation availability and checks E1/E5 pump capacity; W4 requests T2 closure approval and a T5 route; W5 publishes service notices from the agents' actual handoffs. The recorded run exposes internal handoffs, decisions with reasons, and both directions of external partner messages.
+
+Run either variant from **Simulation Lab → Crisis scenarios**. The result includes per-check details and a **Recorded agent work** panel. Each run starts from reset fixture state, so the variants can be repeated in either order.
+
+| Variant | Expected result | Actual result captured by the scenario checks |
+|---|---|---|
+| `positive` | E1/E5 support the 12 kW assessment; T2 approves closure; T5 returns a route; W4 records repair and road reopening. The leak closes, but W2's quality incident and advisory stay active until two fresh complete normal quality samples arrive. W5 then publishes restoration. | **12/12 checks passed.** The run records 50 internal activity rows, 9 decisions and 78 message rows. Both incidents close; zone service returns to normal after quality restoration. [API/state capture](evidence/scenario_2_7_results.json) · [Browser screenshot](evidence/screenshots/task-2-7-positive.png) |
+| `negative` | E5 reports insufficient capacity and T5 returns `NO_ROUTE`. W3 holds redistribution; W4 leaves repair unassigned; leak and quality incidents remain open and W5's citizen warnings remain visible. | **8/8 checks passed.** The run records 30 internal activity rows, 8 decisions and 49 message rows. No crew dispatch occurs; both incidents remain open and service stays advisory. [API/state capture](evidence/scenario_2_7_results.json) · [Browser screenshot](evidence/screenshots/task-2-7-negative.png) |
+
+These are local mock results. They do not represent joint partner acceptance or live system operation. The scenario is additive: original Management inputs and V3.0 contracts/schemas are unchanged.
+
 ## Management scenario cases
 
 Both version `1.0` input files run `SCN-water-road-01` (Pipe Burst & Road Closure) in local mock mode. They use
