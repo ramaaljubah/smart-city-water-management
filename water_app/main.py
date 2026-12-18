@@ -1,7 +1,7 @@
 """FastAPI application for the Water Management module."""
 from __future__ import annotations
 
-import asyncio
+import os
 from contextlib import asynccontextmanager
 from pathlib import Path
 from secrets import compare_digest
@@ -23,6 +23,7 @@ from .integration.transports import HubTransport
 from .scenario_cases import ScenarioCase, run_scenario_case
 from .scenarios import SCENARIOS, run_scenario, simulate_repair
 from .service import WaterService
+from .scheduler import BackgroundScheduler
 
 FRONTEND = Path(__file__).resolve().parent.parent / "frontend"
 
@@ -125,25 +126,18 @@ class ScenarioCaseRoute(APIRoute):
 
 def create_app(service: WaterService | None = None) -> FastAPI:
     svc = service or WaterService()
-    def retry_mock_work():
-        with svc.lock:
-            svc.adapter.work.resume()
-
-    async def mock_worker():
-        while True:
-            await asyncio.sleep(2)
-            await run_in_threadpool(retry_mock_work)
-
+    scheduler = BackgroundScheduler(svc, settings.scheduler_interval_seconds)
     @asynccontextmanager
     async def lifespan(_app):
         svc.start()
-        worker = asyncio.create_task(mock_worker()) if svc.mode == "mock" else None
+        # pytest's explicit clock and scenario steps must stay deterministic.
+        testing = "PYTEST_CURRENT_TEST" in os.environ
+        if settings.scheduler_enabled and not testing:
+            scheduler.start()
         try:
             yield
         finally:
-            if worker:
-                worker.cancel()
-                await asyncio.gather(worker, return_exceptions=True)
+            scheduler.stop()
             if isinstance(svc.transport, HubTransport):
                 svc.transport.stop()
 

@@ -210,3 +210,25 @@ reconciliation is required. W4 cannot cancel or redispatch the crew.
 A previously dispatched crew can record repair during an expiry reopening
 request, but the incident stays open until matching T2 reopening evidence.
 Only completed maintenance starts W3 post-repair reassessment.
+
+## Automatic background scheduling (Task 2.6)
+
+FastAPI starts one serialized reconciliation scheduler when the application lifespan
+starts and stops it before shutdown completes. `WATER_SCHEDULER_ENABLED` controls
+the scheduler (default `true`); `WATER_SCHEDULER_INTERVAL_SECONDS` sets its pass
+interval (default 2 seconds, minimum 0.05). Hub transport polling retains its
+separate `HUB_POLL_SECONDS` interval. The application does not start the scheduler
+while pytest is running so frozen-clock tests and scenarios remain deterministic.
+
+Each pass resumes durable workflow jobs, sweeps task timeouts, applies due SQLite
+road-state publications, checks closure expiry, and assesses current route,
+allocation, and energy validity through the agent's existing expiry checks. Hub polling continues to flush
+durable Hub outboxes and recover connectivity using the existing transport. All
+work uses existing agent reconciliation and retry methods; SQLite remains the
+source of pending work across restarts. A pass failure is logged and recorded for
+that operation, while remaining operations and later passes continue. The
+scheduler has a non-overlap guard and serializes state changes through the service
+lock. Route reassessment remains subject to W4's existing eligibility policy:
+effective road evidence may trigger it, while a timeout or expiry alone does not
+authorize a duplicate route request. Expiry assessments do not create replacement
+partner requests without the existing eligibility rules.

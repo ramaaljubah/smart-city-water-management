@@ -41,6 +41,8 @@ class Settings:
     operator_key: str = os.environ.get("WATER_OPERATOR_KEY", "")
     hub_api_key: str = os.environ.get("HUB_API_KEY", "")
     hub_poll_seconds: float = float(os.environ.get("HUB_POLL_SECONDS", "2"))
+    scheduler_interval_seconds: float = float(os.environ.get("WATER_SCHEDULER_INTERVAL_SECONDS", "2"))
+    scheduler_enabled: bool = os.environ.get("WATER_SCHEDULER_ENABLED", "true").strip().lower() not in ("0", "false", "no", "off")
     # The legacy receiver and the optional V3.0 webhook have separate scopes.
     inbound_api_keys: list[str] = field(default_factory=lambda: _list("INBOUND_API_KEYS", "dev-water-key"))
     hub_webhook_api_key: str = os.environ.get("HUB_WEBHOOK_API_KEY", "")
