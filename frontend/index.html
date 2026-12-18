@@ -103,6 +103,7 @@
     <h1 id="pageTitle" tabindex="-1">Overview Dashboard</h1>
     <p id="pageSubtitle">Monitor your water network, service conditions, incidents, and operational activities.</p>
   </div>
+  <div id="operations" class="notice" hidden></div>
   <p id="loadState" class="app-feedback" role="status" hidden></p>
   <!-- DASHBOARD -->
   <section id="tab-dashboard" class="tab active" aria-labelledby="pageTitle">
@@ -326,9 +327,12 @@
         <div class="row">
           <span class="card-icon cyan"><svg class="icon" aria-hidden="true"><use href="#i-flask"/></svg></span>
           <div><h2 id="playbackTitle">Scenario Playback</h2>
-            <p>Run and compare water leak repair scenarios using JSON files or manual input.</p></div>
+            <p>Management cases · Pipe burst and road closure</p></div>
         </div>
       </header>
+      <p class="lab-guide"><b>1 · Route available</b> — dispatch, repair and reopen the road (scenario_success.json).<br>
+        <b>2 · Route unavailable</b> — keep dispatch on hold (scenario_unavailable.json).<br>
+        Upload a file from docs/scenario_cases or choose Manual Entry and select a routing response.</p>
       <div class="playback-modes" role="group" aria-label="Scenario input mode">
         <button type="button" id="playbackJsonMode" aria-pressed="true" aria-controls="playbackUpload">JSON Playback</button>
         <button type="button" id="playbackManualMode" aria-pressed="false" aria-controls="playbackManual">Manual Entry</button>
@@ -388,25 +392,26 @@
       <div id="playbackHistoryRows"></div>
     </details>
     <h2 class="simulation-section-title">Built-in scenarios</h2>
-    <div class="scenarios" id="scenarios"></div>
-    <div class="card"><h2>Last built-in run</h2><div id="runResult" class="muted">Run a scenario.</div></div>
+    <p class="lab-guide">Positive runs test the normal workflow. Negative runs test how agents handle problems. A pass means the expected behavior was observed.</p>
+    <div class="scenarios" id="scenarios">Loading scenarios…</div>
+    <div class="card"><h2>Last built-in run</h2><div id="runResult" tabindex="-1" role="status" class="muted">Select a positive or negative run above.</div></div>
     <div class="card"><h2>Manual controls</h2>
       <div class="controls">
-        <div><h3>Leak (W1)</h3><select id="leakPipe"></select><button data-act="leak">Inject 2 abnormal readings</button></div>
+        <div><h3>Leak (W1)</h3><select aria-label="Leak pipe" id="leakPipe"></select><button data-act="leak">Inject 2 abnormal readings</button></div>
         <div><h3>Quality (W2)</h3><select id="qualSensor" aria-label="Water quality sensor"></select><input id="turb" type="number" value="8" step="0.5" aria-label="Turbidity in NTU"> NTU
           <button data-act="quality">Send reading</button></div>
-        <div><h3>Energy E1 → W3 <span class="mock">mock</span></h3><input id="kw" type="number" value="15"> kW
+        <div><h3>Energy E1 → W3 <span class="mock">mock</span></h3><input id="kw" aria-label="Available kilowatts" type="number" value="15"> kW
           <button data-act="e1">Publish supply status</button></div>
-        <div><h3>Pump capacity W3 → E5</h3><input id="reqkw" type="number" value="12"> kW <button data-act="pump">Request assessment</button></div>
-        <div><h3>Hydrants C3 → W1 <span class="mock">mock</span></h3><input id="radius" type="number" value="200"> m
+        <div><h3>Pump capacity W3 → E5</h3><input id="reqkw" aria-label="Required kilowatts" type="number" value="12"> kW <button data-act="pump">Request assessment</button></div>
+        <div><h3>Hydrants C3 → W1 <span class="mock">mock</span></h3><input aria-label="Radius in metres" id="radius" type="number" value="200"> m
           <button data-act="hydrant">Query near 31.53, 35.10</button></div>
-        <div><h3>Irrigation A4 → W3 <span class="mock">mock</span></h3><input id="m3" type="number" value="12"> m³
+        <div><h3>Irrigation A4 → W3 <span class="mock">mock</span></h3><input aria-label="Required cubic metres" id="m3" type="number" value="12"> m³
           <button data-act="irrigation">Assess ZONE-DEMO-01</button></div>
-        <div><h3>Waste B2 → W5 <span class="mock">mock</span></h3><select id="srcRef"><option>FIX-WATER-01</option><option>FIX-MAP-01</option></select>
+        <div><h3>Waste B2 → W5 <span class="mock">mock</span></h3><select aria-label="Report source" id="srcRef"><option>FIX-WATER-01</option><option>FIX-MAP-01</option></select>
           <button data-act="review">Refer drain report</button></div>
-        <div><h3>Education W3 → ED1</h3><select id="eduZone"></select><button data-act="edu">Send consumption summary</button></div>
+        <div><h3>Education W3 → ED1</h3><select aria-label="Consumption zone" id="eduZone"></select><button data-act="edu">Send consumption summary</button></div>
       </div>
-      <pre id="manualOut" class="json small"></pre>
+      <pre id="manualOut" class="json small" role="status">Choose a manual action to see its response.</pre>
     </div>
   </section>
 

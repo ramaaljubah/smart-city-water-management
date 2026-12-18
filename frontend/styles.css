@@ -528,3 +528,25 @@ button.map-repair{margin:0 0 2px;min-height:30px;padding:4px 8px;font-size:11px;
   .card-head{flex-wrap:wrap}
   .quick-actions{grid-template-columns:repeat(2,minmax(0,1fr))}
 }
+
+/* Review, run feedback and maintenance status */
+#operations{white-space:pre-line;overflow-wrap:anywhere}
+.lab-guide,.recovery{line-height:1.6;color:var(--muted);overflow-wrap:anywhere}
+.lab-guide{margin:0 0 14px;font-size:14px}
+.lab-guide b,#runResult b:not(.ok,.bad){color:#dbe8f0}
+.recovery{margin:6px 0}
+#runResult{line-height:1.55;overflow-wrap:anywhere;scroll-margin-block:24px}
+#runResult p{margin:8px 0}
+#runResult summary,tr.click{cursor:pointer}
+#runResult .check{flex-wrap:wrap}
+#runResult .check>span:last-child{flex:1;min-width:140px}
+.scn,.controls>div,.controls select,.controls input{min-width:0;max-width:100%}
+.scn .row button{flex:1;white-space:nowrap;padding-inline:8px}
+.scn .row{row-gap:6px}
+.scn summary{color:var(--water);cursor:pointer}
+.scn details p{margin:6px 0;line-height:1.5}
+@media(max-width:520px){
+  .scn .row button,.controls button{min-height:42px}
+  .controls select,.controls button{width:100%;white-space:normal}
+  .feed code,.map-maintenance-row,.check,.scn{overflow-wrap:anywhere}
+}

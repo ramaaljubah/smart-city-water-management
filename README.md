@@ -1,65 +1,50 @@
 # Smart City · Water Management Module (`water`)
 
-> **Task 1 – System Foundation** · Integration Pack 3.0 · contract `schema_version 3.0`
->
-> نظام إدارة المياه الذكي — نسخة أولية شغّالة: واجهة أمامية، Backend، قاعدة بيانات وبيانات محاكاة، الوكلاء الخمسة مع التواصل بينهم، وواجهات الربط مع القطاعات الأخرى وفق عقود V3.0.
+The Water sector simulates leaks, water quality, service interruptions, repairs and demand decisions. Five agents exchange recorded handoffs through a shared adapter. The English dashboard displays synthetic infrastructure, agent decisions and partner traffic. No physical equipment is controlled.
 
-A working, tested prototype of the Water Management sector: five AI agents (W1–W5) that collaborate through a
-shared integration adapter, six direct cross-sector relationships (R03, R22, R14, R19, R20, R21), plus indirect R09 through Emergency, a REST API,
-a SQLite database with synthetic fixtures, the seven assigned crisis scenarios, and a dashboard.
+**Release review · 19 December 2026.** All 441 tests, both Management cases and all 16 built-in variants passed locally. Live Hub and partner verification remain pending external access and joint tests.
 
-**This is a software simulation.** No real valves, pumps, power reservations or personal data. Partner services are
-**local mocks** until the Integration Hub and partner teams are reachable — see *Integration status* below.
-
----
+[Release evidence](evidence/INTEGRATION_TEST_EVIDENCE.md) · [V3.0 checklist](docs/TASK_2_9_INTEGRATION.md) · [Central Integration handover](docs/INTEGRATION_HANDOVER.md) · [GitHub contributions](evidence/management/contributions.md)
 
 ## Windows PowerShell quick start
 
-Install Git and Python 3.11 or later. These steps were verified with Windows PowerShell 5.1 and Python 3.13
-in a temporary checkout with a fresh virtual environment. The execution policy setting applies to the current
-PowerShell process and allows the virtual environment activation script to run.
+Use the submitted folder or clone the repository after publication. Run the following from its root with Python 3.13 available as `python`. A fresh virtual environment avoids changes to the system interpreter. No activation or frontend build is needed.
 
 ```powershell
-git clone https://github.com/ramaaljubah/smart-city-water-management.git
-Set-Location .\smart-city-water-management
 python -m venv .venv
-Set-ExecutionPolicy -Scope Process -ExecutionPolicy RemoteSigned
-. .\.venv\Scripts\Activate.ps1
-python -m pip install -r requirements.txt
-```
-
-Run pytest from the repository root. `PYTHONUTF8` makes Python read the UTF-8 reference examples consistently
-across Windows locales. The in-memory database gives the tests a disposable simulation state.
-
-```powershell
+.\.venv\Scripts\python.exe -m pip install -r requirements.txt
+.\.venv\Scripts\python.exe -m pip check
 $env:PYTHONUTF8 = '1'
-$env:WATER_DB_PATH = ':memory:'
 $env:INTEGRATION_MODE = 'mock'
-python -B -m pytest -q -p no:cacheprovider
+$env:WATER_DB_PATH = ':memory:'
+.\.venv\Scripts\python.exe -B -m pytest -q -p no:cacheprovider
 ```
 
-Start the demo in the same activated shell. The app creates `data/water.db` under the repository root for
-persistent local state. The [example environment file](.env.example) lists the runtime defaults, and environment
-variables override values loaded from `.env`.
+Keep the same shell for the demo. The server creates a persistent local database under data. Environment variables override the [environment template](.env.example) values copied into a private .env file.
 
 ```powershell
 $env:WATER_DB_PATH = 'data/water.db'
-python -B -m uvicorn water_app.main:app --host 127.0.0.1 --port 8005
+.\.venv\Scripts\python.exe -B -m uvicorn water_app.main:app --host 127.0.0.1 --port 8005
 ```
 
-Open `http://localhost:8005/` for the dashboard and `http://localhost:8005/docs` for interactive API documentation.
-Both addresses are local to the machine running the demo. Open `http://localhost:8005/health` to check that the server is ready.
+## Demo walkthrough
 
-## Task 2.7 — combined five-agent water emergency
+1. Open `http://127.0.0.1:8005/health` and confirm status ok, version 3.0 and integration_mode mock. Open `http://127.0.0.1:8005/` and check the **Local Mock** badge. Interactive API documentation is at `/docs`.
+2. Review **Overview**, **Network Map** and **Water Monitoring**. Open **Simulation Lab** and follow the [Management playback steps](#run-the-cases-in-simulation-lab) below. Each scenario resets the synthetic baseline. Inspect the result before starting another.
+3. For the unavailable route, open **Incidents & Maintenance** to see the dispatch hold and retry eligibility. Repeat the case with **Manual Entry** to compare outcomes.
+4. Run the positive and negative **Five-agent emergency** variants. Expand **Scenario checks** and **Recorded agent work**. Compare **AI Agents**, **Citizen Services**, **Sector Integrations** and **Technical Logs** after each run. A passing negative run confirms the expected hold or rejection.
+5. Select **Reset data** to restore the baseline. Stop Uvicorn with Ctrl+C.
+
+## Combined five-agent water emergency
 
 Simulation Lab includes `SCN-water-emergency-01`. It reuses the V3.0 R03, R14, R20 and R22 workflows and the existing fixture IDs. W1 verifies a leak from two consecutive pressure/flow samples; W2 raises a major turbidity alert; W3 reduces modeled irrigation availability and checks E1/E5 pump capacity; W4 requests T2 closure approval and a T5 route; W5 publishes service notices from the agents' actual handoffs. The recorded run exposes internal handoffs, decisions with reasons, and both directions of external partner messages.
 
-Run either variant from **Simulation Lab → Crisis scenarios**. The result includes per-check details and a **Recorded agent work** panel. Each run starts from reset fixture state, so the variants can be repeated in either order.
+Run either variant from **Simulation Lab → Built-in scenarios**. The result includes per-check details and a **Recorded agent work** panel. Each run starts from reset fixture state, so the variants can be repeated in either order.
 
 | Variant | Expected result | Actual result captured by the scenario checks |
 |---|---|---|
-| `positive` | E1/E5 support the 12 kW assessment; T2 approves closure; T5 returns a route; W4 records repair and road reopening. The leak closes, but W2's quality incident and advisory stay active until two fresh complete normal quality samples arrive. W5 then publishes restoration. | **12/12 checks passed.** The run records 50 internal activity rows, 9 decisions and 78 message rows. Both incidents close; zone service returns to normal after quality restoration. [API/state capture](evidence/scenario_2_7_results.json) · [Browser screenshot](evidence/screenshots/task-2-7-positive.png) |
-| `negative` | E5 reports insufficient capacity and T5 returns `NO_ROUTE`. W3 holds redistribution; W4 leaves repair unassigned; leak and quality incidents remain open and W5's citizen warnings remain visible. | **8/8 checks passed.** The run records 30 internal activity rows, 8 decisions and 49 message rows. No crew dispatch occurs; both incidents remain open and service stays advisory. [API/state capture](evidence/scenario_2_7_results.json) · [Browser screenshot](evidence/screenshots/task-2-7-negative.png) |
+| `positive` | E1/E5 support the 12 kW assessment; T2 approves closure; T5 returns a route; W4 records repair and road reopening. The leak closes, but W2's quality incident and advisory stay active until two fresh complete normal quality samples arrive. W5 then publishes restoration. | **12/12 checks passed.** The run records 50 internal activity rows, 9 decisions and 78 message rows. Both incidents close; zone service returns to normal after quality restoration. [API/state capture](evidence/scenario_2_7_results.json) · [Browser screenshot](evidence/screenshots/task-2-8/emergency-positive.png) |
+| `negative` | E5 reports insufficient capacity and T5 returns `NO_ROUTE`. W3 holds redistribution; W4 leaves repair unassigned; leak and quality incidents remain open and W5's citizen warnings remain visible. | **8/8 checks passed.** The run records 30 internal activity rows, 8 decisions and 49 message rows. No crew dispatch occurs; both incidents remain open and service stays advisory. [API/state capture](evidence/scenario_2_7_results.json) · [Browser screenshot](evidence/screenshots/task-2-8/emergency-negative.png) |
 
 These are local mock results. They do not represent joint partner acceptance or live system operation. The scenario is additive: original Management inputs and V3.0 contracts/schemas are unchanged.
 
@@ -119,28 +104,9 @@ Invoke-RestMethod -Method Post -Uri 'http://localhost:8005/api/scenario-cases/ru
 
 ### Verification evidence
 
-The final review run passed **361 tests, with 0 failures and 0 skips**. See the [JUnit report](evidence/pytest_report.xml),
-[passed-test list](evidence/pytest_passed_tests.txt), [integration evidence](evidence/INTEGRATION_TEST_EVIDENCE.md),
-and [built-in scenario results](evidence/scenario_results.json). Chrome verified that both input modes produced
-equivalent requests and outcomes, that both case orders worked, and that valid playback recovered after rejected input.
+The [release report](evidence/INTEGRATION_TEST_EVIDENCE.md) links the full [JUnit results](evidence/pytest_report.xml), [441 passing tests](evidence/pytest_passed_tests.txt), [16 built-in results](evidence/scenario_results.json), [five-agent traces](evidence/scenario_2_7_results.json) and [partner message samples](evidence/partner_messages_v3.json).
 
-## Technical improvements through Task 13
-
-| Task | Verified change |
-|---|---|
-| 01 | W4 requires recorded crew dispatch and repair evidence before closing an incident. |
-| 02 | Confirmed Hub registration, authoritative incident IDs, persistent polling, readiness, and optional scoped webhooks. |
-| 03 | Persistent task lifecycle with deduplication, timeouts, retries, and recovery. |
-| 04 | V3.0 envelope, payload, identifier, timestamp, and direction validation. |
-| 05 | Dedicated, fresh hydrant measurements for C3 assessments. |
-| 06 | Explicit zero remains distinct from null, missing, unknown, and stale data. |
-| 07 | Dispatch waits for an effective T2 closure and a valid matching route. |
-| 08 | Persistent outbound event delivery with retry and reconciliation. |
-| 09 | Startup and receiver activity use the durable outbox. |
-| 10 | R19 validates every contributor and withholds mixed or incomplete provenance. |
-| 11 | W4 evaluates the final effective road state after processing the entire Hub polling batch. |
-| 12 | Playback labels sender, receiver, startup, and error activity from recorded fields. |
-| 13 | Playback lists external partners and the messages each sent or received. |
+The release adds per-zone state, durable workflow and route recovery, observation deduplication, delivery reconciliation and a background scheduler. The scheduler resumes pending jobs, checks deadlines, applies road updates and evaluates expiry. The dashboard shows pending work and recovery eligibility. See the [desktop and mobile review](evidence/screenshots/task-2-8/).
 
 ## Architecture
 
@@ -164,7 +130,7 @@ equivalent requests and outcomes, that both case orders worked, and that valid p
        T2 T5 E1 E5 A4 ED1 C1 C3 B2 (mock)   Integration Hub → partner teams
 ```
 
-* `INTEGRATION_MODE=mock` (default): partners are in-process mocks that follow the V3.0 contracts exactly.
+* `INTEGRATION_MODE=mock` (default): partners run locally. Mock incident IDs use a Water-specific suffix and cannot be replayed to the Hub.
 * `INTEGRATION_MODE=hub`: use the Management-provided `HUB_URL` and scoped `HUB_API_KEY`. Water registers its
   five agents, uses Hub-issued incident IDs, and stores the polling cursor in SQLite. Polling is available by default.
   Configure a separate `HUB_WEBHOOK_API_KEY` to enable Hub delivery at `POST /v1/webhook`. Use a persistent
@@ -180,7 +146,7 @@ equivalent requests and outcomes, that both case orders worked, and that valid p
 | W4 Maintenance Dispatch | `water.maintenance-dispatch` | Closure review request → T2, route → T5, tracks `road.closed`/`road.reopened`, reopen request after repair or expiry. **Never approves or publishes closures.** |
 | W5 Citizen Support | `water.citizen-support` | Synthetic citizen reports (PII rejected), verification via W1, public service status, `water.report.review` for B2 (no contamination inferred) |
 
-The implemented and tested internal handoffs are W1→W3, W1→W4, W2→W3, W2→W5, W3→W5, W4→W5, and W5→W1.
+The implemented and tested internal handoffs are W1→W3, W1→W4, W2→W3, W2→W5, W3→W5, W4→W3, W4→W5, and W5→W1.
 See the [agent reference](docs/AGENTS.md) for details.
 
 ## Integration status
@@ -198,33 +164,21 @@ See the [agent reference](docs/AGENTS.md) for details.
 Local mock runs exercise the Water workflows. Fake Hub tests exercise controlled HTTP and recovery behavior.
 Live partner acceptance remains pending.
 
-## Open points to confirm with Management
+## Release limits and external dependencies
 
-The foundation uses the V3.0 payload catalog in `Smart_City_Interactive_V8.html` and the Water Integration Pack.
-Hub polling now handles the response specified by the Shared Technical Reference. The remaining differences and
-joint-test dependencies are listed under [Open points](docs/INTEGRATION_CONTRACTS.md#open-points).
+Follow the [central startup checklist](docs/INTEGRATION_HANDOVER.md) only with authorization. Hub mode starts network traffic. Use a separate persistent database and Management-approved ENABLED_LINKS. Access, scoped keys, partner registry, GIS fixtures, test windows and bilateral evidence remain outstanding. The [verification checklist](docs/TASK_2_9_INTEGRATION.md) distinguishes local checks from controlled Fake Hub tests and lists each direction. The local PDF pack is distributed separately by Management.
 
-## Team roster
+## Team and contribution evidence
 
-| Team member | GitHub account |
-|---|---|
-| Fatima Issa | `fyhyy205-ui` |
-| Sama Atawneh | `SamaAtawneh` |
-| Rama Jubeh | `ramaaljubah` |
-| Renad Qashqesh | `renad1942003-byte` |
-| Rahaf Abu Areesh | `rahaf` |
+| Team member | GitHub commit author | Example contribution |
+|---|---|---|
+| Fatima Issa | fyhyy205-ui | [42171b3](https://github.com/ramaaljubah/smart-city-water-management/commit/42171b3da51f1754411e04c51f5255bfebb243c5) Hub reconciliation and recovery |
+| Sama Atawneh | SamaAtawneh | [5283b00](https://github.com/ramaaljubah/smart-city-water-management/commit/5283b00db5b1d7f68d2f92aca40c8582fa091c1d) Water application and agents |
+| Rama Jubeh | ramaaljubah | [0d09b9f](https://github.com/ramaaljubah/smart-city-water-management/commit/0d09b9fcb62687cddd9564037825ea4e26a838da) Management playback |
+| Renad Qashqesh | renad1942003-byte | [eeb616f](https://github.com/ramaaljubah/smart-city-water-management/commit/eeb616f02d511f51a4e5d9b4adc47212ef3b99f7) Background scheduler |
+| Rahaf Abu Areesh | rahafabuareesh437-maker | [c5bc226](https://github.com/ramaaljubah/smart-city-water-management/commit/c5bc226a1d57d0e73fc938f46ca662e4d573937d) Five-agent emergency |
 
-## Verified contributions
-
-| GitHub contributor | Contributions recorded in public commits |
-|---|---|
-| `ramaaljubah` | Repository initialization, mobile dashboard and V3 Hub polling improvements, and dashboard and network map redesign. |
-| `SamaAtawneh` | Initial Water Management project, including the application, agents, integration adapter, fixtures, tests, and documentation. |
-
-The [contribution evidence](evidence/management/contributions.md) links to the verified public commits.
-Individual contribution evidence for Fatima Issa, Renad Qashqesh, and Rahaf Abu Areesh remains pending until
-direct evidence is provided. Individual attribution also remains pending for the Management case runner,
-Scenario Playback and Manual Entry, reset and recovery verification, and submission documentation and evidence.
+See [all 12 commits](evidence/management/contributions.md). Rahaf's earlier roster handle differs from the GitHub author of Task 2.7. The team should confirm the mapping. The final local changes have no published attribution yet.
 
 ## Repository layout
 

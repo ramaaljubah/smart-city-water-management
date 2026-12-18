@@ -7,7 +7,7 @@
       {
         "name": "W1 verified leak after 2 consecutive abnormal readings",
         "passed": true,
-        "detail": "{'asset_id': 'PIPE-DEMO-01', 'status': 'leak_verified', 'incident_id': 'INC-20261217-W001', 'correlation_id': 'a8d83e51-420a-44bd-9980-00bb812afc50'}"
+        "detail": "{'asset_id': 'PIPE-DEMO-01', 'status': 'leak_verified', 'incident_id': 'INC-20261219-W001', 'correlation_id': '566c8f9f-cf3f-4a37-b525-de7831b9f1d8'}"
       },
       {
         "name": "water.leak.detected published to platform",
@@ -85,7 +85,7 @@
       {
         "name": "W1 verified leak after 2 consecutive abnormal readings",
         "passed": true,
-        "detail": "{'asset_id': 'PIPE-DEMO-01', 'status': 'leak_verified', 'incident_id': 'INC-20261217-W001', 'correlation_id': '26d88c5a-c261-4f33-9626-d7965360b506'}"
+        "detail": "{'asset_id': 'PIPE-DEMO-01', 'status': 'leak_verified', 'incident_id': 'INC-20261219-W001', 'correlation_id': 'db3c1f9c-f034-45bb-a412-5493657c918b'}"
       },
       {
         "name": "water.leak.detected published to platform",
@@ -143,7 +143,7 @@
       {
         "name": "12 m3 request -> available_m3 = 8 (limit to 8 or hold)",
         "passed": true,
-        "detail": "{'zone_id': 'ZONE-DEMO-01', 'available_m3': 8.0, 'quality_state': 'safe', 'window_start': '2026-12-17T21:35:07+02:00', 'window_end': '2026-12-17T22:27:07+02:00', 'valid_until': '2026-12-17T21:45:07+02:00', 'source_ref': 'FIX-WATER-01', 'task_type': 'water.irrigation.assess'}"
+        "detail": "{'zone_id': 'ZONE-DEMO-01', 'available_m3': 8.0, 'quality_state': 'safe', 'window_start': '2026-12-19T00:50:03+02:00', 'window_end': '2026-12-19T01:42:03+02:00', 'valid_until': '2026-12-19T01:00:02+02:00', 'source_ref': 'FIX-WATER-01', 'task_type': 'water.irrigation.assess'}"
       },
       {
         "name": "No reservation: zone availability unchanged",
@@ -171,7 +171,7 @@
       {
         "name": "Unsafe quality -> available_m3 null, quality_state unsafe (HOLD)",
         "passed": true,
-        "detail": "{'zone_id': 'ZONE-DEMO-01', 'available_m3': None, 'quality_state': 'unsafe', 'window_start': '2026-12-17T21:35:07+02:00', 'window_end': '2026-12-17T22:27:07+02:00', 'valid_until': '2026-12-17T21:45:07+02:00', 'source_ref': 'FIX-WATER-01', 'task_type': 'water.irrigation.assess'}"
+        "detail": "{'zone_id': 'ZONE-DEMO-01', 'available_m3': None, 'quality_state': 'unsafe', 'window_start': '2026-12-19T00:50:04+02:00', 'window_end': '2026-12-19T01:42:04+02:00', 'valid_until': '2026-12-19T01:00:04+02:00', 'source_ref': 'FIX-WATER-01', 'task_type': 'water.irrigation.assess'}"
       },
       {
         "name": "Expired availability -> rejected STALE_DATA",
@@ -245,7 +245,7 @@
       {
         "name": "W2 classified turbidity 8 NTU as major alert",
         "passed": true,
-        "detail": "{'asset_id': 'PIPE-DEMO-01', 'status': 'alert', 'severity': 'major', 'incident_id': 'INC-20261217-W001', 'correlation_id': 'a7e0a099-4588-427e-96b6-06eefb706d1a'}"
+        "detail": "{'asset_id': 'PIPE-DEMO-01', 'status': 'alert', 'severity': 'major', 'incident_id': 'INC-20261219-W001', 'correlation_id': '5ce0ab3a-e819-4396-9d08-db9cf7323d21'}"
       },
       {
         "name": "water.quality.alert sent to C1 (R20)",
@@ -440,6 +440,122 @@
     "checks": [
       {
         "name": "Missing provenance -> not published",
+        "passed": true,
+        "detail": ""
+      }
+    ],
+    "evidence": "local-mock (not a joint partner test)"
+  },
+  {
+    "scenario_id": "SCN-water-emergency-01",
+    "variant": "positive",
+    "passed": true,
+    "checks": [
+      {
+        "name": "W1 verified leak from two abnormal readings",
+        "passed": true,
+        "detail": "{'asset_id': 'PIPE-DEMO-01', 'status': 'leak_verified', 'incident_id': 'INC-20261219-W001', 'correlation_id': '5bc96c2b-c9e8-4fcd-a18d-85fa1e7d8e59'}"
+      },
+      {
+        "name": "W2 raised a major turbidity alert",
+        "passed": true,
+        "detail": "{'asset_id': 'PIPE-DEMO-01', 'status': 'alert', 'severity': 'major', 'incident_id': 'INC-20261219-W002', 'correlation_id': '324e0813-18ba-4a9c-b1d3-7a6de558443c'}"
+      },
+      {
+        "name": "W3 withheld irrigation while quality is unsafe",
+        "passed": true,
+        "detail": ""
+      },
+      {
+        "name": "E5 capacity is sufficient for redistribution",
+        "passed": true,
+        "detail": "completed"
+      },
+      {
+        "name": "W3 planned simulated redistribution",
+        "passed": true,
+        "detail": ""
+      },
+      {
+        "name": "T5 supplied a route avoiding the closed segment",
+        "passed": true,
+        "detail": ""
+      },
+      {
+        "name": "W4 dispatched a crew on the approved route",
+        "passed": true,
+        "detail": ""
+      },
+      {
+        "name": "Repair closed out without clearing active quality advisory",
+        "passed": true,
+        "detail": ""
+      },
+      {
+        "name": "One normal sample cannot clear the advisory",
+        "passed": true,
+        "detail": ""
+      },
+      {
+        "name": "W2 restored quality only after two fresh normal samples",
+        "passed": true,
+        "detail": "{'asset_id': 'PIPE-DEMO-01', 'status': 'restored'}"
+      },
+      {
+        "name": "W5 communicated the advisory and subsequent restoration",
+        "passed": true,
+        "detail": ""
+      },
+      {
+        "name": "T2 closure and reopening messages completed",
+        "passed": true,
+        "detail": ""
+      }
+    ],
+    "evidence": "local-mock (not a joint partner test)"
+  },
+  {
+    "scenario_id": "SCN-water-emergency-01",
+    "variant": "negative",
+    "passed": true,
+    "checks": [
+      {
+        "name": "W1 verified leak from two abnormal readings",
+        "passed": true,
+        "detail": "{'asset_id': 'PIPE-DEMO-01', 'status': 'leak_verified', 'incident_id': 'INC-20261219-W001', 'correlation_id': '4584b258-747d-4743-9382-c1464d1835f9'}"
+      },
+      {
+        "name": "W2 raised a major turbidity alert",
+        "passed": true,
+        "detail": "{'asset_id': 'PIPE-DEMO-01', 'status': 'alert', 'severity': 'major', 'incident_id': 'INC-20261219-W002', 'correlation_id': '9cf5405e-2b8c-4da5-910a-a355d34d6682'}"
+      },
+      {
+        "name": "W3 withheld irrigation while quality is unsafe",
+        "passed": true,
+        "detail": ""
+      },
+      {
+        "name": "E5 capacity is insufficient for redistribution",
+        "passed": true,
+        "detail": "completed"
+      },
+      {
+        "name": "W3 held redistribution because capacity is insufficient",
+        "passed": true,
+        "detail": ""
+      },
+      {
+        "name": "T5 rejected repair route with NO_ROUTE",
+        "passed": true,
+        "detail": ""
+      },
+      {
+        "name": "W4 preserved held repair and open leak",
+        "passed": true,
+        "detail": ""
+      },
+      {
+        "name": "W2 advisory remains active and W5 warns citizens",
         "passed": true,
         "detail": ""
       }

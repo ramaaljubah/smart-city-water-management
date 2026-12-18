@@ -48,6 +48,7 @@
     $('playbackError').hidden = !message;
   }
 
+  document.addEventListener('modechange', updateControls);
   function updateControls() {
     $('playbackJsonMode').setAttribute('aria-pressed', String(mode === 'json'));
     $('playbackManualMode').setAttribute('aria-pressed', String(mode === 'manual'));
@@ -57,7 +58,7 @@
     $('playbackManual').hidden = mode !== 'manual';
     $('playbackManual').disabled = running || mode !== 'manual';
     fileInput.disabled = running;
-    runButton.disabled = running || (mode === 'json' && !selectedFile);
+    runButton.disabled = S?.mode !== 'mock' || running || (mode === 'json' && !selectedFile);
     runButton.textContent = running ? 'Running Scenario…' : 'Run Scenario';
     form.setAttribute('aria-busy', String(running));
   }
@@ -297,12 +298,13 @@
     ]) : fieldsList([['Route', 'No route assigned'], ['Crew dispatch', unavailable ? 'On hold' : 'No dispatch recorded']]);
     const container = $('playbackResult');
     container.innerHTML = `<header class="card-head playback-result-heading">
-      <div><h2 id="playbackResultTitle" tabindex="-1">Latest completed run</h2>
+      <div><h2 id="playbackResultTitle" tabindex="-1">Latest Management run</h2>
       <p>${esc(source)} <span aria-hidden="true">·</span> Run ${runs.length}</p></div>${pass}
     </header>
     <div class="playback-result-grid">
       <section class="playback-panel playback-outcome" data-tone="${tone}">
         <div class="playback-result-label"><h3>Final Outcome</h3>${pill(outcome.decision, tone)}</div>
+        <p><b>Next step</b> · ${!result.passed ? 'Review failed checks below and verify the input readings.' : unavailable ? 'Check route recovery in Incidents before dispatching a crew.' : 'Confirm the reopening in the execution timeline.'}</p>
         ${details}${result.explanation ? `<p class="playback-explanation">${esc(result.explanation)}</p>` : ''}
       </section>
       <section class="playback-panel"><h3>Execution Summary</h3>${fieldsList([

@@ -423,7 +423,12 @@ let mapItems = [];
 let mapLayer = 'all';
 let mapZoom = 1;
 const isActiveIncident = incident => !['resolved', 'closed'].includes(incident.status);
-const canCompleteRepair = request => !['completed', 'closure_rejected'].includes(request.status);
+function canCompleteRepair(request) {
+  const status = request.status.startsWith('reopen_')
+    ? request.timeline?.findLast(step => !step.status.startsWith('reopen_'))?.status
+    : request.status;
+  return status === 'crew_en_route' && request.reason_code !== 'STALE_DATA';
+}
 const repairButton = request => canCompleteRepair(request)
   ? `<button type="button" class="ghost map-repair" data-repair="${esc(request.request_id)}">Mark repair completed</button>` : '';
 
@@ -759,7 +764,7 @@ function renderMap() {
   setPanel('maintList', maintenance.length ? maintenance.map(item => `<div class="map-maintenance-row">
     ${mapListRow(item, pill(item.state, item.tone))}
     ${item.data.closure_state && item.data.closure_state !== 'none' ? `<span class="map-road-state">Road closure: ${esc(words(item.data.closure_state))}</span>` : ''}
-    ${repairButton(item.data)}
+    ${recoveryLabel(item.data)}${repairButton(item.data)}
   </div>`).join('') : empty('No maintenance requests.'));
 }
 
@@ -818,11 +823,63 @@ $('mapClearSelection').onclick = () => {
 $('mapFit').onclick = () => { mapZoom = 1; renderMapCamera(); };
 $('mapZoomIn').onclick = () => { mapZoom = Math.min(2.25, mapZoom * 1.5); renderMapCamera(); };
 $('mapZoomOut').onclick = () => { mapZoom = Math.max(1, mapZoom / 1.5); renderMapCamera(); };
+async function renderOperations() {
+  const lines = [];
+  try {
+    if (S.mode === 'hub') {
+      // A degraded health response still includes delivery and readiness information.
+      const health = await api('/health').catch(error => error.body);
+      const t = health.transport;
+      if (health.status !== 'ok' || !t.reachable || !t.polling_ready) {
+        lines.push('Live Hub connection or registration incomplete. Check connectivity and agent registration before sending requests.');
+      }
+      for (const [label, counts] of [['Events', t.delivery_resolution], ['Task messages', t.task_delivery_resolution]]) {
+        for (const row of counts || []) {
+          if (row.resolution_status !== 'confirmed') lines.push(label + ' · ' + words(row.resolution_status) + ' × ' + row.count);
+        }
+      }
+      for (const task of t.unresolved_tasks || []) lines.push(task.task_type + ' · ' + words(task.resolution_status));
+      if (t.delivery_attention) lines.push('Review unresolved deliveries in Technical Logs before retrying.');
+      if (!lines.length && activeTab === 'integrations') lines.push('Live Hub connected · No outstanding deliveries.');
+    }
+    const jobs = await api('/api/workflows/unresolved');
+    if (jobs.length) {
+      lines.push('Pending operations · ' + jobs.length);
+      for (const job of jobs.slice(0, 4)) {
+        lines.push([short(job.agent), job.kind, job.asset_id || job.zone_id, words(job.state),
+          job.next_attempt_at && 'Next attempt ' + fmtT(job.next_attempt_at)].filter(Boolean).join(' · '));
+      }
+    }
+  } catch {
+    lines.push('Operation status unavailable. Refresh to check pending work.');
+  }
+  $('operations').hidden = !lines.length;
+  $('operations').textContent = lines.join('\n');
+}
+
+async function renderRecovery() {
+  const nodes = [...document.querySelectorAll('.tab.active [data-recovery]')];
+  await Promise.all(nodes.map(async node => {
+    try {
+      const info = await api('/api/maintenance/' + encodeURIComponent(node.dataset.recovery) + '/recovery');
+      const route = info.route_retry_eligible ? 'eligible' : 'on hold';
+      const closure = info.closure_retry_eligible ? 'eligible' : 'unavailable';
+      node.textContent = `Route retry: ${route} · ${info.remaining_assessments} assessments left · Closure retry: ${closure}`
+        + (!info.route_retry_eligible && info.hold_reason ? ' — ' + info.hold_reason : '');
+    } catch {
+      node.textContent = 'Recovery status unavailable. Try Refresh.';
+    }
+  }));
+}
+
+const recoveryLabel = request => request.status === 'completed' ? '' :
+  `<p class="small recovery" data-recovery="${esc(request.request_id)}">Checking recovery options…</p>`;
+
 function renderMaintenance(id) {
   setPanel(id, S.maintenance.length ? S.maintenance.map(m => `<div class="feed it" style="display:block">
     <div class="row"><code>${m.request_id}</code>${pill(m.status, stateCls(m.status))}${m.closure_state && m.closure_state !== 'none' ? pill('road: ' + m.closure_state, stateCls(m.closure_state)) : ''}</div>
     <div class="muted small">${m.asset_id} · ${m.segment_id || 'no road segment'} ${m.road_state_version ? '· v' + m.road_state_version : ''} ${m.approval_ref ? '· ' + m.approval_ref : ''}</div>
-    ${!['completed', 'closure_rejected'].includes(m.status) ? `<button class="ghost" style="margin-top:6px" data-repair="${esc(m.request_id)}">Mark repair completed</button>` : ''}
+    ${recoveryLabel(m)}${canCompleteRepair(m) ? `<button class="ghost" style="margin-top:6px" data-repair="${esc(m.request_id)}">Mark repair completed</button>` : ''}
   </div>`).join('') : empty('No maintenance requests.'));
 }
 const pendingRepairs = new Set();
@@ -920,6 +977,11 @@ $('reportForm').onsubmit = async e => {
   } catch (err) { $('reportResult').innerHTML = `<span class="bad">${esc(err.message)}</span>`; }
 };
 $('trackBtn').onclick = async () => {
+  if (!$('trackId').value.trim()) {
+    $('trackResult').textContent = 'Enter a report ID to check its status.';
+    $('trackId').focus();
+    return;
+  }
   try { const r = await api('/api/citizen/reports/' + encodeURIComponent($('trackId').value.trim()));
     $('trackResult').innerHTML = `${pill(r.status, stateCls(r.status))} ${esc(r.classification || '')} — <span class="muted">${esc(r.reason_code || '')}</span> <span class="muted small">updated ${fmtT(r.updated_at)}</span>`;
   } catch (err) { $('trackResult').innerHTML = `<span class="bad">${esc(err.message)}</span>`; }
@@ -936,28 +998,94 @@ async function renderCitizen() {
 }
 
 /* ---------------- simulation ---------------- */
+// Each pair follows the positive and negative fixtures in water_app/scenarios.py.
+const scenarioGuides = {
+  'SCN-water-emergency-01': [
+    ['Leak readings (200 → 195 kPa, 18 → 19 L/s), 8 NTU and two normal samples', 'Crew repaired the leak, the road reopened and water quality recovered.', 'Review the restoration notice in Citizen Services.'],
+    ['Leak (200 → 195 kPa, 18 → 19 L/s), 8 NTU alert, no route and 8 kW capacity', 'Dispatch held. The leak and quality advisory remain active.', 'Check routing and power availability. Keep the advisory until fresh samples confirm recovery.'],
+  ],
+  'SCN-water-road-01': [
+    ['200 → 195 kPa, 18 → 19 L/s, approved closure', 'Repair completed and road reopened.', 'Verify the maintenance record in Incidents.'],
+    ['200 → 195 kPa, 18 → 19 L/s, closure denied', 'Closure rejected. No route requested. Expired power data blocked redistribution.', 'Resolve the missing approval before scheduling work.'],
+  ],
+  'SCN-irrigation': [
+    ['12 m³ requested, 8 m³ available', 'Demand exceeds available water.', 'Reduce the request to 8 m³ or wait.'],
+    ['12 m³ requested with unsafe quality, then expired availability', 'Allocation held and stale data rejected.', 'Refresh quality and availability before reassessment.'],
+  ],
+  'SCN-building-fire': [
+    ['200 m search radius', 'Hydrant assessment completed.', 'Review the returned hydrants in the technical log.'],
+    ['Stale records, empty search area and −5 m radius', 'Stale and invalid requests rejected. Empty search returned no hydrants.', 'Refresh hydrant records and check the location and radius.'],
+  ],
+  'SCN-water-quality': [
+    ['Turbidity of 8 NTU', 'Quality alert issued.', 'Monitor fresh readings and review citizen notices.'],
+    ['pH 15 and a stale 8 NTU sample', 'No alert issued from invalid or stale data.', 'Collect a fresh valid sample.'],
+  ],
+  'SCN-drain-report': [
+    ['REPORT-DEMO-01 from FIX-WATER-01', 'Report verified without inferring contamination.', 'Review the sensor match before further action.'],
+    ['Unknown source and duplicate report', 'Invalid source and duplicate rejected.', 'Verify the source and check the original report.'],
+  ],
+  'SCN-pump-capacity': [
+    ['12 kW requested, 15 kW available', 'Redistribution planned in simulation.', 'Review the W3 decision. No pump was operated.'],
+    ['20 kW demand, then expired and unknown supply', 'Redistribution held for insufficient or uncertain capacity.', 'Obtain current capacity and reduce demand.'],
+  ],
+  'SCN-city-learning': [
+    ['ZONE-DEMO-01 consumption with source reference', 'Education received the consumption summary.', 'Review the dataset in the technical log.'],
+    ['Missing consumption source reference', 'Publication blocked because the source is missing.', 'Supply a valid source reference before publishing.'],
+  ],
+};
+
+function runSummary(r) {
+  const [input, outcome, next] = scenarioGuides[r.scenario_id][Number(r.variant === 'negative')];
+  const failures = r.checks.filter(c => !c.passed);
+  const actions = [...new Set(r.agent_activity.map(a => short(a.agent_id)))].sort();
+  return `<h3>${r.scenario_id === 'SCN-water-emergency-01' ? 'Five-agent emergency' : esc(r.scenario_id)} · ${esc(words(r.variant))}</h3>
+    <p><b>Inputs</b> · ${esc(input)}</p>
+    <p><b>Outcome</b> · ${r.passed ? esc(outcome) : 'Expected outcome unconfirmed. ' + failures.map(c => esc(c.name)).join(' · ')}</p>
+    <p><b>Next step</b> · ${r.passed ? esc(next) : 'Inspect the failed checks and agent decisions before repeating this run.'}</p>
+    <p><b>Recorded agents</b> · ${esc(actions.join(' · ') || 'No activity recorded')}</p>`;
+}
+
 async function renderScenarios() {
-  const list = await api('/api/scenarios');
-  $('scenarios').innerHTML = list.map(s => `<div class="scn"><div class="sid">${s.scenario_id}</div><b>${esc(s.title)}</b>
+  $('scenarios').dataset.mode = S.mode;
+  if (S.mode !== 'mock') {
+    $('scenarios').textContent = 'Built-in runs require Local Mock mode.';
+    return;
+  }
+  const list = await api('/api/scenarios').catch(() => null);
+  if (!list?.length) {
+    $('scenarios').textContent = list ? 'No built-in scenarios available.' : 'Could not load scenarios. Select Refresh to retry.';
+    return;
+  }
+  list.sort((a, b) => Number(b.scenario_id === 'SCN-water-emergency-01') - Number(a.scenario_id === 'SCN-water-emergency-01'));
+  $('scenarios').innerHTML = list.map(s => `<div class="scn"><div class="sid">${s.scenario_id}</div><b>${s.scenario_id === 'SCN-water-emergency-01' ? 'Five-agent emergency · W1–W5' : esc(s.title)}</b>
     <div class="muted small">${s.rids.join(' · ')}</div><div class="acc">${esc(s.accept)}</div>
-    <div class="row"><button data-scn="${s.scenario_id}" data-v="positive">Run</button><button class="neg" data-scn="${s.scenario_id}" data-v="negative">Run negative</button>
-    ${s.last_positive ? (s.last_positive.passed ? '<span class="ok small">✓ pos</span>' : '<span class="bad small">✗ pos</span>') : ''}
-    ${s.last_negative ? (s.last_negative.passed ? '<span class="ok small">✓ neg</span>' : '<span class="bad small">✗ neg</span>') : ''}</div></div>`).join('');
+    <details class="small"><summary>Compare inputs</summary>
+      ${scenarioGuides[s.scenario_id].map(([input], i) => `<p><b>${i ? 'Negative' : 'Positive'}</b> · ${esc(input)}</p>`).join('')}
+    </details>
+    <div class="row"><button data-scn="${s.scenario_id}" data-v="positive">Run positive</button><button class="neg" data-scn="${s.scenario_id}" data-v="negative">Run negative</button>
+    ${s.last_positive ? (s.last_positive.passed ? '<span class="ok small">✓ Positive</span>' : '<span class="bad small">✗ Positive</span>') : ''}
+    ${s.last_negative ? (s.last_negative.passed ? '<span class="ok small">✓ Negative</span>' : '<span class="bad small">✗ Negative</span>') : ''}</div></div>`).join('');
   $('scenarios').querySelectorAll('button').forEach(b => b.onclick = async () => {
-    b.disabled = true;
+    const result = $('runResult');
+    result.textContent = 'Running ' + b.dataset.scn + '…';
+    result.focus();
+    $('scenarios').querySelectorAll('button').forEach(button => button.disabled = true);
     try { const r = await post(`/api/scenarios/${b.dataset.scn}/run?variant=${b.dataset.v}`);
-      $('runResult').innerHTML = `<div class="row" style="margin-bottom:8px"><code>${r.scenario_id}</code> ${r.variant} — ${r.passed ? '<b class="ok">PASS</b>' : '<b class="bad">FAIL</b>'} <span class="pill warn">${esc(r.evidence)}</span> <span class="muted small">${r.messages.length} messages</span></div>` +
+      result.innerHTML = runSummary(r) + `<div class="row" style="margin-bottom:8px">Checks ${r.passed ? '<b class="ok">PASS</b>' : '<b class="bad">FAIL</b>'} <span class="pill warn">${esc(r.evidence)}</span> <span class="muted small">${r.messages.length} messages</span></div>` +
+        `<details class="playback-checks" ${r.passed ? '' : 'open'}><summary>Scenario checks (${r.checks.length})</summary>` +
         r.checks.map(c => `<div class="check"><span class="${c.passed ? 'ok' : 'bad'}">${c.passed ? '✓' : '✗'}</span><span>${esc(c.name)}${c.detail ? ` <span class="muted">— ${esc(c.detail)}</span>` : ''}</span></div>`).join('') +
-        `<details class="playback-checks"><summary>Recorded agent work</summary><div class="small"><b>Internal handoffs</b>${(r.agent_activity || []).filter(a => a.action === 'local_handoff').map(a => `<div class="check"><span class="badge">${esc(a.agent_id.split('.').pop())}</span><span>${esc(a.summary)} → ${esc((a.counterpart || '').split('.').pop())}</span></div>`).join('') || '<p class="muted">No handoffs recorded.</p>'}<b>Decisions and reasons</b>${(r.decisions || []).map(d => `<div class="check"><span class="badge">${esc(d.agent_id.split('.').pop())}</span><span><b>${esc(d.decision)}</b> — ${esc(d.reason)}</span></div>`).join('') || '<p class="muted">No decisions recorded.</p>'}<b>External partner messages</b>${r.messages.filter(m => m.relationship_id).map(m => `<div class="check"><span class="badge">${esc(m.relationship_id)} · ${m.direction === 'out' ? 'Water → partner' : 'Partner → Water'}</span><span>${esc(m.source_agent_id || '')}: ${esc(m.msg_key)} — ${esc(m.status || 'recorded')}</span></div>`).join('') || '<p class="muted">No partner messages recorded.</p>'}<b>Citizen notices from W5</b>${(r.service_notices || []).map(n => `<div class="check"><span class="badge">${esc(n.service_state)}</span><span>${esc(n.message)}</span></div>`).join('') || '<p class="muted">No citizen notices recorded.</p>'}</div></details>`;
+        `</details><details class="playback-checks"><summary>Recorded agent work</summary>${r.agent_activity.map(a => `<div class="check"><span class="badge">${esc(short(a.agent_id))}</span>${esc(a.summary)}</div>`).join('')}<div class="small"><b>Internal handoffs</b>${(r.agent_activity || []).filter(a => a.action === 'local_handoff').map(a => `<div class="check"><span class="badge">${esc(a.agent_id.split('.').pop())}</span><span>${esc(a.summary)} → ${esc((a.counterpart || '').split('.').pop())}</span></div>`).join('') || '<p class="muted">No handoffs recorded.</p>'}<b>Decisions and reasons</b>${(r.decisions || []).map(d => `<div class="check"><span class="badge">${esc(d.agent_id.split('.').pop())}</span><span><b>${esc(d.decision)}</b> — ${esc(d.reason)}</span></div>`).join('') || '<p class="muted">No decisions recorded.</p>'}<b>External partner messages</b>${r.messages.filter(m => m.relationship_id).map(m => `<div class="check"><span class="badge">${esc(m.relationship_id)} · ${m.direction === 'out' ? 'Water → partner' : 'Partner → Water'}</span><span>${esc(m.source_agent_id || '')}: ${esc(m.msg_key)} — ${esc(m.status || 'recorded')}</span></div>`).join('') || '<p class="muted">No partner messages recorded.</p>'}<b>Citizen notices from W5</b>${(r.service_notices || []).map(n => `<div class="check"><span class="badge">${esc(n.service_state)}</span><span>${esc(n.message)}</span></div>`).join('') || '<p class="muted">No citizen notices recorded.</p>'}</div></details>`;
     } catch (error) {
       $('runResult').textContent = 'Scenario could not be run. ' + error.message;
     } finally {
-      b.disabled = false;
+      $('scenarios').querySelectorAll('button').forEach(button => button.disabled = false);
       refresh(true);
     }
   });
 }
 document.querySelectorAll('[data-act]').forEach(b => b.onclick = async () => {
+  b.disabled = true;
+  $('manualOut').textContent = 'Submitting request…';
   const out = x => { $('manualOut').textContent = JSON.stringify(x, null, 2); refresh(); };
   const measurement = id => {
     const value = $(id).valueAsNumber;
@@ -976,22 +1104,39 @@ document.querySelectorAll('[data-act]').forEach(b => b.onclick = async () => {
       case 'review': return out(await post('/api/mock/b2/report-review', {report_id: 'REPORT-UI-' + Date.now() % 10000, zone_id: 'ZONE-DEMO-01', source_ref: $('srcRef').value}));
       case 'edu': return out(await post('/api/w3/consumption-summary', {zone_id: $('eduZone').value}));
     }
-  } catch (err) { out(err.body || {error: err.message}); }
+  } catch (err) {
+    $('manualOut').textContent = 'Request failed. ' + (Array.isArray(err.body?.detail)
+      ? err.body.detail.map(item => item.msg).join(' ') : err.message);
+  } finally {
+    b.disabled = false;
+  }
 });
 
 /* ---------------- log ---------------- */
+$('log').addEventListener('keydown', event => {
+  if (event.target.matches('tr.click') && ['Enter', ' '].includes(event.key)) {
+    event.preventDefault();
+    event.target.click();
+  }
+});
 $('logFilter').onchange = () => refresh(true);
 async function renderLog() {
   const ch = $('logFilter').value;
   const msgs = await api('/api/messages?limit=300' + (ch ? '&channel=' + ch : ''));
+  if (!msgs.length) {
+    $('log').innerHTML = empty(ch ? 'No messages on this channel. Try another filter.' : 'No messages recorded yet.');
+    return;
+  }
   $('log').innerHTML = table(['#', 'Time', 'Dir', 'Channel', 'R ID', 'Key / action', 'Type', 'Status', 'From', 'To', 'Origin', 'Valid'], msgs.map(m => [
     m.seq, fmtT(m.created_at), `<span class="tag ${m.direction.startsWith('in') ? 'in' : 'out'}">${m.direction}</span>`, m.channel, m.relationship_id || '',
     `<code>${esc(m.msg_key || '')}</code>`, m.message_type, m.status || '', `<span class="small">${esc(m.source_agent_id)}</span>`, m.target,
     m.origin === 'local-mock' ? '<span class="mock">mock</span>' : esc(m.origin), m.accepted ? '<span class="ok">✓</span>' : `<span class="bad" title="${esc((m.errors || []).join('; '))}">✗ ${esc((m.errors || [])[0] || '').slice(0, 40)}</span>`]),
-    i => `class="click" data-i="${i}"`);
+    i => `class="click" tabindex="0" aria-expanded="false" data-i="${i}"`);
   $('log').querySelectorAll('tr.click').forEach(tr => tr.onclick = () => {
     const m = msgs[+tr.dataset.i]; const nx = tr.nextElementSibling;
-    if (nx && nx.classList.contains('jsonrow')) return nx.remove();
+    const expanded = nx?.classList.contains('jsonrow');
+    tr.setAttribute('aria-expanded', String(!expanded));
+    if (expanded) return nx.remove();
     tr.insertAdjacentHTML('afterend', `<tr class="jsonrow"><td colspan="12"><pre class="json small">${esc(JSON.stringify(m.envelope, null, 2))}</pre></td></tr>`);
   });
 }
@@ -1032,12 +1177,21 @@ function renderHeader() {
   $('netStatus').className = 'pill status-dot ' + stateCls(S.network_status);
   $('netStatus').textContent = networkLabel(S.network_status);
   $('netStatus').title = 'Network status: ' + networkLabel(S.network_status);
-  $('modeBadge').textContent = ({mock: 'Local Mock', hub: 'Hub'})[S.mode] || 'Mode unavailable';
+  $('modeBadge').textContent = ({mock: 'Local Mock', hub: 'Live Hub'})[S.mode] || 'Mode unavailable';
   $('modeBadge').className = 'pill ' + (S.mode === 'mock' ? 'warn' : S.mode === 'hub' ? 'info' : 'mute');
   $('modeBadge').title = S.mode === 'mock' ? 'Partner responses use local mocks' : 'Integration mode: ' + words(S.mode);
+  const live = S.mode !== 'mock';
+  if ($('modeBadge').dataset.mode !== S.mode) {
+    $('modeBadge').dataset.mode = S.mode;
+    $('resetBtn').disabled = live;
+    document.querySelectorAll('[data-act]').forEach(button => {
+      button.disabled = live && ['e1', 'hydrant', 'irrigation', 'review'].includes(button.dataset.act);
+    });
+    document.dispatchEvent(new Event('modechange'));
+  }
   $('simulationMode').textContent = S.mode === 'mock'
     ? 'Partner responses use local mocks that follow the V3.0 contracts. Joint partner testing is pending.'
-    : 'Partner traffic is sent through the Integration Hub in Hub mode.';
+    : 'Live Hub · Playback, reset and mock controls are disabled. Other manual actions can send real partner messages.';
 }
 
 const detailRenderers = {
@@ -1061,7 +1215,8 @@ function refresh(force = false) {
         renderHeader();
         fillSelects();
         renderStateView();
-        if (activeTab === 'simulation' && requested) await renderScenarios();
+        await Promise.all([renderOperations(), renderRecovery()]);
+        if (activeTab === 'simulation' && (requested || $('scenarios').dataset.mode !== S.mode)) await renderScenarios();
         else await detailRenderers[activeTab]?.();
         if ($('loadState').dataset.tone === 'error' && $('loadState').dataset.source === 'refresh') showFeedback('', '');
         ok = true;
