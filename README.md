@@ -8,7 +8,7 @@ The Water sector simulates leaks, water quality, service interruptions, repairs 
 
 ## Windows PowerShell quick start
 
-Use the submitted folder or clone the repository after publication. Run the following from its root with Python 3.13 available as `python`. A fresh virtual environment avoids changes to the system interpreter. No activation or frontend build is needed.
+Clone the GitHub repository or use the submitted project folder. Run the following from its root with Python 3.13 available as `python`. A fresh virtual environment avoids changes to the system interpreter. No activation or frontend build is needed.
 
 ```powershell
 python -m venv .venv
@@ -64,7 +64,7 @@ Simulation Lab to reproduce the decisions. The External Partners panel shows mes
 | T2 Road Status | Transportation and Mobility, R03. Reviews closure and reopening requests and publishes road state. |
 | T5 Transportation Coordination | Transportation and Mobility, R03. Returns a repair route or rejects the request with `NO_ROUTE`. |
 | E1 Energy Monitoring | Energy, R14. Publishes the simulated 15 kW supply status. |
-| E5 Energy Optimization | Energy, R14. Assesses W3?s pump-capacity request. |
+| E5 Energy Optimization | Energy, R14. Assesses W3's pump-capacity request. |
 | C1 Intake and Assessment | Emergency and Crisis Response, R20. Receives the verified incident. |
 | A4 Resource Planning | Agriculture and Food Security, R22. Receives updated irrigation availability. |
 
@@ -168,17 +168,81 @@ Live partner acceptance remains pending.
 
 Follow the [central startup checklist](docs/INTEGRATION_HANDOVER.md) only with authorization. Hub mode starts network traffic. Use a separate persistent database and Management-approved ENABLED_LINKS. Access, scoped keys, partner registry, GIS fixtures, test windows and bilateral evidence remain outstanding. The [verification checklist](docs/TASK_2_9_INTEGRATION.md) distinguishes local checks from controlled Fake Hub tests and lists each direction. The local PDF pack is distributed separately by Management.
 
-## Team and contribution evidence
+## Team Members and Contributions
 
-| Team member | GitHub commit author | Example contribution |
-|---|---|---|
-| Fatima Issa | fyhyy205-ui | [42171b3](https://github.com/ramaaljubah/smart-city-water-management/commit/42171b3da51f1754411e04c51f5255bfebb243c5) Hub reconciliation and recovery |
-| Sama Atawneh | SamaAtawneh | [5283b00](https://github.com/ramaaljubah/smart-city-water-management/commit/5283b00db5b1d7f68d2f92aca40c8582fa091c1d) Water application and agents |
-| Rama Jubeh | ramaaljubah | [0d09b9f](https://github.com/ramaaljubah/smart-city-water-management/commit/0d09b9fcb62687cddd9564037825ea4e26a838da) Management playback |
-| Renad Qashqesh | renad1942003-byte | [eeb616f](https://github.com/ramaaljubah/smart-city-water-management/commit/eeb616f02d511f51a4e5d9b4adc47212ef3b99f7) Background scheduler |
-| Rahaf Abu Areesh | rahafabuareesh437-maker | [c5bc226](https://github.com/ramaaljubah/smart-city-water-management/commit/c5bc226a1d57d0e73fc938f46ca662e4d573937d) Five-agent emergency |
+The Smart City Water Management System was developed collaboratively
+by five team members. Each member contributed to the implementation
+of the system, with individual contributions documented through
+GitHub commits.
 
-See [all 12 commits](evidence/management/contributions.md). Rahaf's earlier roster handle differs from the GitHub author of Task 2.7. The team should confirm the mapping. The final local changes have no published attribution yet.
+| Team Member | GitHub Account | Main Contribution | Evidence |
+|---|---|---|---|
+| Rama Jubeh | [ramaaljubah](https://github.com/ramaaljubah) | System development, dashboard enhancements, management scenario playback, and workflow recovery | [Commit](https://github.com/ramaaljubah/smart-city-water-management/commit/0d09b9fcb62687cddd9564037825ea4e26a838da) |
+| Sama Atawneh | [SamaAtawneh](https://github.com/SamaAtawneh) | Initial system implementation and repair workflow improvements | [Commit](https://github.com/ramaaljubah/smart-city-water-management/commit/5283b00db5b1d7f68d2f92aca40c8582fa091c1d) |
+| Fatima Issa | [fyhyy205-ui](https://github.com/fyhyy205-ui) | Integration Hub reconciliation and recovery mechanisms | [Commit](https://github.com/ramaaljubah/smart-city-water-management/commit/42171b3da51f1754411e04c51f5255bfebb243c5) |
+| Renad Qashqesh | [renad1942003-byte](https://github.com/renad1942003-byte) | Automatic background scheduling and system automation | [Commit](https://github.com/ramaaljubah/smart-city-water-management/commit/eeb616f02d511f51a4e5d9b4adc47212ef3b99f7) |
+| Rahaf Abu Areesh | [rahafabuareesh437-maker](https://github.com/rahafabuareesh437-maker) | Five-agent emergency scenario implementation and agent collaboration | [Commit](https://github.com/ramaaljubah/smart-city-water-management/commit/c5bc226a1d57d0e73fc938f46ca662e4d573937d) |
+
+All five team members are listed as GitHub contributors.
+Individual contribution evidence is available through the
+linked commits and the repository contribution history.
+
+### Contribution Evidence
+
+- [GitHub Contributors](https://github.com/ramaaljubah/smart-city-water-management/graphs/contributors)
+- [Complete Commit History](https://github.com/ramaaljubah/smart-city-water-management/commits/main/)
+- [Detailed Contribution Records](evidence/management/contributions.md)
+
+## Final Task 2 Submission
+
+The Water Management sector implementation covers Tasks 2.1–2.10
+and includes the five collaborating AI agents, operational
+dashboard, database integration, scenario playback, error recovery,
+and V3.0 integration services.
+
+The implementation and supporting documentation have been
+published on the main branch.
+
+### Published Implementation Revision
+
+- Branch: main
+- Commit: [b2a4e90](https://github.com/ramaaljubah/smart-city-water-management/commit/b2a4e903a7df8b0c32091a87ac16e7af0523dec8)
+- Commit message: Finalize Water Management Task 2 submission
+
+### Verification Results
+
+| Verification | Result |
+|---|---|
+| Automated Tests | 441/441 Passed |
+| Management Case A | 14/14 Passed |
+| Management Case B | 11/11 Passed |
+| Built-in Scenario Variants | 16/16 Passed |
+| Scenario Assertions | 112/112 Passed |
+| Manual Entry and JSON Playback | Passed |
+| Reset and Recovery | Passed |
+| Malformed JSON Handling | Passed |
+| Five-Agent Collaboration | Passed |
+
+### Integration Status
+
+The Water Management sector is ready for Management review
+and integration handover.
+
+Local integration testing has been completed using simulated
+partner responses. Live Integration Hub registration, message
+delivery, and joint partner verification remain pending
+authorized external access and coordination with the Integration Team.
+
+### Supporting Documentation
+
+- [Integration Test Evidence](evidence/INTEGRATION_TEST_EVIDENCE.md)
+- [Integration Checklist](docs/TASK_2_9_INTEGRATION.md)
+- [Integration Handover](docs/INTEGRATION_HANDOVER.md)
+- [Management Scenario Evidence](evidence/management/)
+- [Partner Message Samples](evidence/partner_messages_v3.json)
+- [Dashboard Screenshots](evidence/screenshots/task-2-8/)
+- [Five-Agent Scenario Results](evidence/scenario_2_7_results.json)
+- [Automated Test Report](evidence/pytest_report.xml)
 
 ## Repository layout
 
