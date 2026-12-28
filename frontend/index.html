@@ -90,7 +90,7 @@
         <button type="button" class="icon-button desktop-only" id="collapseSidebar" aria-controls="sidebar" aria-expanded="true" aria-label="Collapse sidebar" title="Collapse sidebar"><svg class="icon" aria-hidden="true"><use href="#i-panel"/></svg></button>
         <button type="button" class="icon-button mobile-only" id="openMenu" aria-controls="sidebar" aria-expanded="false" aria-label="Open navigation"><svg class="icon" aria-hidden="true"><use href="#i-menu"/></svg></button>
         <nav class="breadcrumb" aria-label="Breadcrumb">
-          <span class="breadcrumb-root">Water Operations</span><svg class="icon" aria-hidden="true"><use href="#i-chevron"/></svg><span id="currentPage" aria-current="page">Overview</span>
+          <span class="breadcrumb-root">Operations</span><svg class="icon" aria-hidden="true"><use href="#i-chevron"/></svg><span id="currentPage" aria-current="page">Overview</span>
         </nav>
       </div>
       <div class="topstatus">
@@ -111,20 +111,7 @@
   <p id="loadState" class="app-feedback" role="status" hidden></p>
   <!-- DASHBOARD -->
   <section id="tab-dashboard" class="tab active" aria-labelledby="pageTitle">
-    <article class="network-hero card">
-      <div class="hero-intro">
-        <span class="hero-eyebrow"><span class="live-beacon"></span> Water operations</span>
-        <h2>City water<br>network</h2>
-        <p>Explore the city's water infrastructure and see how service conditions change across the network.</p>
-        <div id="heroNetworkFacts" class="hero-facts" aria-live="polite"></div>
-        <button type="button" class="hero-action" data-go="map">Explore network <svg class="icon" aria-hidden="true"><use href="#i-arrow"/></svg></button>
-      </div>
-      <div class="hero-diagram">
-        <div class="diagram-heading"><span>Infrastructure schematic</span><span>Live simulation</span></div>
-        <svg id="overviewNetwork" viewBox="0 0 1000 640" role="group" aria-label="Interactive city water infrastructure schematic"><g id="overviewFeatures"></g></svg>
-        <div class="hero-legend"><span><i class="legend-flow"></i> Water pipe</span><span><i class="legend-storage"></i> Storage</span><span><i class="legend-alert"></i> Attention</span></div>
-      </div>
-    </article>
+    <div id="citySummary"></div>
     <div class="kpis" id="kpis"><p class="empty" role="status">Loading network metrics…</p></div>
     <div class="dashboard-grid">
       <article class="card overview-card">
@@ -214,6 +201,7 @@
       <article class="card network-map-card">
         <header class="map-card-heading">
           <div><h2>Network Operations Map</h2><p>Isometric city schematic · Simulated infrastructure</p></div>
+          <button type="button" class="ghost map-tool" id="mapMode">Detailed schematic</button>
           <button type="button" id="mapFit" class="ghost map-tool"><svg class="icon" aria-hidden="true"><use href="#i-fit"/></svg>Fit to view</button>
         </header>
         <div class="map-toolbar" aria-label="Map tools">
@@ -333,14 +321,14 @@
   <section id="tab-citizen" class="tab">
     <article class="citizen-welcome card">
       <div><h2>How can we help?</h2><p>Tell us about a water problem in your area, check your water service or follow up on a report.</p></div>
-      <div class="citizen-shortcuts"><button type="button" data-go="citizen" data-focus="reportCategory">Report a problem</button><button class="ghost" type="button" data-go="citizen" data-focus="trackId">Track a report</button><button class="ghost" type="button" data-go="citizen" data-focus="publicStatusTitle">Check water service</button></div>
+      <div class="citizen-shortcuts"><button type="button" data-go="citizen" data-focus="problemChoices">Report a problem</button><button class="ghost" type="button" data-go="citizen" data-focus="trackId">Track a report</button><button class="ghost" type="button" data-go="citizen" data-focus="publicStatusTitle">Check water service</button></div>
     </article>
     <div class="grid two">
       <div class="card">
         <h2>Report a water problem</h2>
         <p class="muted small">Choose your area and describe the problem. Please keep your report anonymous.</p>
         <form id="reportForm" class="form">
-          <label>What is happening?<select name="category" id="reportCategory">
+          <fieldset id="problemChoices" tabindex="-1"><legend>What is happening?</legend><div id="issueTiles"></div></fieldset><label hidden>What is happening?<select name="category" id="reportCategory">
             <option value="leak">Leak / water on street</option><option value="burst_pipe">Burst pipe</option>
             <option value="low_pressure">Low pressure</option><option value="no_water">No water</option>
             <option value="discolored_water">Discoloured water</option><option value="taste_odor">Taste / odour</option>
@@ -348,7 +336,15 @@
           <label>Your area<select name="zone_id" id="zoneSelect" required></select></label>
           <label>Water pipe (optional)<select name="asset_id" id="assetSelect"><option value="">I don't know</option></select></label>
           <label>Tell us more<textarea name="description" maxlength="500" rows="4" placeholder="For example, water has been leaking near the road since this morning."></textarea></label>
-          <button type="submit">Submit report</button>
+          <small id="lengthHint"></small>
+          <button type="submit">Review report</button>
+          <dialog id="reviewReport" aria-labelledby="reviewTitle">
+            <h2 id="reviewTitle">Review your report</h2>
+            <div id="reviewBody"></div>
+            <p>Leave out names, phone numbers and other personal details.</p>
+            <div class="row"><button type="button" class="ghost" id="editReport">Edit report</button>
+            <button type="button" id="sendReport">Submit report</button></div>
+          </dialog>
           <div id="reportResult" class="result" role="status"></div>
         </form>
         <h2 class="mt">Track a report</h2>
@@ -356,7 +352,10 @@
         <div class="row"><input id="trackId" placeholder="Enter report number" aria-label="Report number"><button class="ghost" id="trackBtn">Check status</button></div>
         <div id="trackResult" class="result" role="status"></div>
       </div>
-      <div class="card"><h2 id="publicStatusTitle" tabindex="-1">Water service in your area</h2><div id="publicStatus"></div>
+      <div class="card"><h2 id="publicStatusTitle" tabindex="-1">Water service in your area</h2><p class="muted small">Select a district to set your report area and see local announcements.</p>
+        <div id="districtMap" aria-label="Choose your district"></div>
+        <div id="publicStatus"></div>
+        <button type="button" class="ghost" id="allAreas" hidden>Show all areas</button>
         <h2 class="mt">Service announcements</h2><div id="notices" class="feed"></div></div>
     </div>
   </section>

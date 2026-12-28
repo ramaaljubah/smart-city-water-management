@@ -18,7 +18,7 @@ let S = null, activeTab = 'dashboard', selected = null;
 /* ---------------- application shell ---------------- */
 const navButtons = Array.from(document.querySelectorAll('.tabs button'));
 const pageCopy = {
-  dashboard: ['Water dashboard', 'See water service conditions, the city network and recent activity at a glance.'],
+  dashboard: ['Water dashboard', 'Real-time network operations, water quality, and service performance across the city.'],
   admin: ['Admin panel', 'Manage incidents, citizen reports, repairs and water operations.'],
   map: ['Network Map', 'Inspect pipes, tanks, hydrants, roads, incidents, and maintenance activity across the simulated city.'],
   monitoring: ['Water Monitoring', 'Inspect pipe readings, water quality, storage, and service conditions by zone.'],
@@ -62,7 +62,7 @@ function navigate(tab, {writeHistory = true, focus = false, target} = {}) {
   }
   document.querySelectorAll('.tab').forEach(view => view.classList.toggle('active', view.id === next.getAttribute('aria-controls')));
   const [title, subtitle] = pageCopy[activeTab];
-  $('currentPage').textContent = next.dataset.label;
+  $('currentPage').textContent = next.dataset.tab === 'dashboard' ? 'Water dashboard' : next.dataset.label;
   $('pageTitle').textContent = title;
   $('pageSubtitle').textContent = subtitle;
   document.title = title + ' | Smart Water Management';
@@ -144,7 +144,8 @@ const tankMeasured = tank => Number.isFinite(tank.level_m3) && Number.isFinite(t
 const tankPercent = tank => 100 * tank.level_m3 / tank.capacity_m3;
 
 function renderKpis() {
-  const pressure = S.pipes.filter(pipe => pipe.reading_fresh).map(pipe => pipe.reading?.pressure_kpa).filter(Number.isFinite);
+  const freshPressure = S.pipes.filter(pipe => pipe.reading_fresh).map(pipe => pipe.reading?.pressure_kpa).filter(Number.isFinite);
+  const pressure = freshPressure.length ? freshPressure : S.pipes.map(pipe => pipe.reading?.pressure_kpa).filter(Number.isFinite);
   const flow = S.pipes.map(pipe => pipe.reading?.flow_lps).filter(Number.isFinite);
   const measuredTanks = S.tanks.filter(tankMeasured);
   const storage = measuredTanks.reduce((sum, tank) => sum + tank.level_m3, 0);
@@ -153,16 +154,16 @@ function renderKpis() {
   const quality = qualityIncidents().length;
   const monitored = readings => `${readings.length} of ${S.pipes.length} pipes reporting`;
   const cards = [
-    {label: 'Network Status', value: networkLabel(S.network_status), detail: 'Overall service condition', icon: 'activity', tone: stateCls(S.network_status)},
-    {label: 'Active Incidents', value: active, detail: 'Across all service zones', icon: 'alert', tone: active ? 'warn' : 'ok'},
-    {label: 'Average Pipe Pressure', value: pressure.length ? number(pressure.reduce((sum, value) => sum + value, 0) / pressure.length) : null,
+    {label: 'Network status', value: networkLabel(S.network_status), detail: 'Overall service condition', icon: 'brand', tone: stateCls(S.network_status)},
+    {label: 'Active incidents', value: active, detail: 'Across all service zones', icon: 'alert', tone: active ? 'warn' : 'ok'},
+    {label: !freshPressure.length && pressure.length ? 'Last avg. pressure' : 'Average pressure', value: pressure.length ? number(pressure.reduce((sum, value) => sum + value, 0) / pressure.length) : null,
       unit: 'kPa', detail: monitored(pressure), icon: 'gauge', tone: 'cyan'},
-    {label: 'Total Water Flow', value: flow.length ? number(flow.reduce((sum, value) => sum + value, 0)) : null,
+    {label: 'Water flow', value: flow.length ? number(flow.reduce((sum, value) => sum + value, 0)) : null,
       unit: 'L/s', detail: monitored(flow), icon: 'waves', tone: 'blue'},
-    {label: 'Storage Capacity', value: capacity ? number(100 * storage / capacity) : null, unit: '%',
+    {label: 'Storage capacity', value: capacity ? number(100 * storage / capacity) : null, unit: '%',
       detail: capacity ? `${number(storage)} / ${number(capacity)} m³ across ${measuredTanks.length} tanks` : 'Combined tank levels',
       icon: 'storage', tone: 'violet'},
-    {label: 'Water Quality Alerts', value: quality, detail: quality ? 'Open quality incidents' : 'No open quality incidents', icon: 'shield', tone: quality ? 'bad' : 'ok'},
+    {label: 'Quality alerts', value: quality, detail: quality ? 'Open quality incidents' : 'No open quality incidents', icon: 'shield', tone: quality ? 'bad' : 'ok'},
   ];
   setPanel('kpis', cards.map(({label, value, unit, detail, icon: metricIcon, tone}, index) => `
     <article class="kpi ${tone}">
@@ -250,6 +251,7 @@ function renderQualityOverview() {
 $('qualityOverview').addEventListener('change', event => {
   if (event.target.id !== 'qualityZone') return;
   qualityZone = event.target.value;
+  renderCitySummary();
   renderQualityOverview();
   $('qualityZone').focus();
 });
@@ -299,8 +301,53 @@ function incidentTable(incidents, detail = false) {
   ]));
 }
 
+function renderCitySummary() {
+  const heading = (glyph, title, subtitle) => `<header><span>${icon(glyph)}</span><div><h2>${title}</h2>${subtitle}</div></header>`;
+  const zones = S.zones.map(zone => {
+    const pipes = S.pipes.filter(p => p.zone_id === zone.zone_id);
+    const pressure = pipes.map(p => p.reading?.pressure_kpa).filter(Number.isFinite);
+    const flows = pipes.map(p => p.reading?.flow_lps).filter(Number.isFinite);
+    return {name:esc(zone.name), pressure:pressure.length ? number(pressure.reduce((a,b)=>a+b)/pressure.length) + ' kPa' : '—',
+      flow:flows.length ? flows.reduce((a,b)=>a+b) : null};
+  });
+  const zone = S.zones.find(z => z.zone_id === qualityZone) || S.zones.find(z => z.zone_id === qualityIncidents()[0]?.zone_id) || S.zones[0];
+  const sample = S.quality[zone?.zone_id];
+  const values = sample?.fresh ? sample.values : null;
+  const peak = Math.max(1,...zones.map(z=>z.flow));
+  const points = zones.map((z,i)=>[8+i*84/Math.max(1,zones.length-1),91-72*z.flow/peak]);
+  const path = points.map(([x,y],i)=>{
+    if (!i) return `M${x} ${y}`;
+    const [a,b] = points[i-1], mid=(a+x)/2;
+    return `C${mid} ${b} ${mid} ${y} ${x} ${y}`;
+  }).join(' ');
+  const latest = S.pipes.some(p=>p.reading && !p.reading_fresh) ? 'Last recorded values · Stale readings' : 'Latest readings across service zones';
+  setPanel('citySummary', `
+    <div class="glassRow">
+      <article class="twin">${heading('zones','City Water Network – Digital Twin',latest)}
+        <button data-go="map" aria-label="Open network map">${icon('fit')}</button>
+        <div class="islands">${zones.map(z=>`<button data-go="map">${icon('map')}<b>${z.name}</b><small>Pressure: ${z.pressure}</small></button>`).join('')}</div>
+      </article>
+      <article>${heading('brand','Water Quality overview',esc(zone?.name || 'No zone')+' · '+(values?'Latest sample':'Awaiting fresh sample'))}
+        <div class="chem"><div class="phRing">pH<strong>${values?.ph ?? '—'}</strong>${pill(words(zone?.quality_state || 'unknown'),stateCls(zone?.quality_state || 'unknown'))}</div>
+        <div>${QUALITY_METRICS.slice(1).map(m=>`<div>${icon(m.icon)}<span>${m.label}<b>${Number.isFinite(values?.[m.key]) ? number(values[m.key],3)+' '+m.unit : 'Unavailable'}</b></span></div>`).join('')}
+        <div>${icon('alert')}<span>Quality alerts<b>${qualityIncidents().filter(i=>i.zone_id===zone?.zone_id).length}</b></span></div>
+        <div>${icon('clock')}<span>Last observation<b>${sample?.observed_at ? displayTime(sample.observed_at) : '—'}</b></span></div></div></div>
+      </article>
+    </div>
+    <div class="glassRow lower">
+      <article>${heading('waves','Water flow (citywide)','Distribution by service zone · L/s')}
+        <div class="stream">${zones.length && zones.every(z=>z.flow!==null) ? `<svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
+        <defs><linearGradient id="aqua"><stop stop-color="#424aff"/><stop offset="1" stop-color="#00dedb"/></linearGradient><linearGradient id="wash" x2="0" y2="1"><stop stop-color="#00defa" stop-opacity=".6"/><stop offset="1" stop-color="#5195ff" stop-opacity=".08"/></linearGradient></defs>
+        <path d="${path} V100 H8 Z" fill="url(#wash)"/><path d="${path}" stroke="url(#aqua)" fill="none" stroke-width="3.5" vector-effect="non-scaling-stroke"/></svg>` : ''}
+        ${points.map(([x,y],i)=>`<b style="left:${x}%;top:${y}%">${zones[i].flow ?? '—'}</b><span style="left:${x}%">${zones[i].name}</span>`).join('')}</div>
+      </article>
+      <article>${heading('gauge','Pipe pressure (by main corridor)',latest)}
+      ${zones.map(z=>`<div class="corridor">${z.name}<i><em style="width:${Math.max(0,Math.min(100,parseFloat(z.pressure)/5 || 0))}%"></em></i>${z.pressure}</div>`).join('')}</article>
+    </div>`);
+}
+
 function renderDashboard() {
-  renderNetworkOverview();
+  renderCitySummary();
   renderKpis();
   renderPerformance();
   renderQualityOverview();
@@ -577,6 +624,12 @@ function renderMapCamera() {
   const aim = mapZoom > 1 && points?.length ? mapBox(points) : bounds;
   const left = (aim.left + aim.right - width) / 2, top = (aim.top + aim.bottom - height) / 2;
   $('map').setAttribute('viewBox', [left, top, width, height].join(' '));
+  if ($('map').classList.contains('cityView')) {
+    const [x,y] = sceneSlot(selectedItem) || [858,458];
+    const w = 1717/mapZoom, h = 916/mapZoom;
+    const origin = (c,size,limit) => Math.max(0,Math.min(limit-size,c-size/2));
+    $('map').setAttribute('viewBox',[origin(x,w,1717),origin(y,h,916),w,h].join(' '));
+  }
   $('mapZoomIn').disabled = mapZoom >= 2.25;
   $('mapZoomOut').disabled = mapZoom <= 1;
 }
@@ -644,28 +697,6 @@ function renderEquipment({kind, data}) {
   return '';
 }
 
-function renderNetworkOverview() {
-  mapItems = makeMapItems();
-  placeMapMarkers();
-  const points = mapItems.flatMap(item => item.markerPosition ? [...item.points, item.markerPosition] : item.points);
-  if (!points.length) return;
-  const bounds = mapBox(points);
-  $('overviewNetwork').setAttribute('viewBox', `${bounds.left - 65} ${bounds.top - 80} ${bounds.right - bounds.left + 130} ${bounds.bottom - bounds.top + 140}`);
-  setPanel('overviewFeatures', mapItems.map(item => renderMapFeature(item, true)).join('') + renderZoneLabels(mapItems));
-  setPanel('heroNetworkFacts', `<span><strong>${S.zones.length}</strong> Service zones</span><span><strong>${S.pipes.length}</strong> Monitored pipes</span><span><strong>${activeIncidents().length}</strong> Open incidents</span>`);
-}
-
-function openOverviewAsset(event) {
-  const feature = event.target.closest('[data-k]');
-  if (!feature) return;
-  if (event.type === 'keydown' && !['Enter', ' '].includes(event.key)) return;
-  event.preventDefault();
-  navigate('map');
-  selectMapItem(feature.dataset.k, feature.dataset.id, false);
-}
-$('overviewNetwork').addEventListener('click', openOverviewAsset);
-$('overviewNetwork').addEventListener('keydown', openOverviewAsset);
-
 function mapListRow(item, badge) {
   return `<button type="button" class="map-list-row" ${mapPickAttributes(item)}>
     <span class="map-list-icon map-tone-${item.tone}">${icon(item.marker)}</span>
@@ -673,6 +704,40 @@ function mapListRow(item, badge) {
     ${badge || icon('chevron')}
   </button>`;
 }
+
+// Coordinates in the 1717 x 916 artwork. Equipment numbers follow the demo asset IDs.
+const sceneSlots = {
+  zone: [[314,414],[616,46],[1170,438],[206,300]],
+  tank: [[697,349,78],[846,122,83],[1355,641,82],[263,501,79]],
+  hydrant: [[750,473,53],[888,473,53],[895,274,54],[1143,681,53],[439,533,52]],
+  pump: [[1010,165,80]], depot: [[667,224,68]]
+};
+let detailedMap = false;
+function sceneSlot(item) {
+  if (!item) return;
+  return sceneSlots[item.kind]?.[item.kind === 'depot' ? 0 : Number(item.id.split('-').at(-1))-1];
+}
+function sceneFeature(item) {
+  const [x,y,offset] = sceneSlot(item);
+  const zone = item.kind === 'zone';
+  const label = item.kind === 'depot' ? 'Depot' : item.label.replace('Dedicated hydrant','Hydrant');
+  const w = label.length * 11 + 30;
+  const level = item.kind === 'tank' && tankMeasured(item.data) ? Math.round(tankPercent(item.data))+'%' : '';
+  const color = {ok:'#078649',warn:'#af5600',bad:'#bd2346'}[item.tone] || '#47587d';
+  return `<g class="sceneAsset" transform="translate(${x} ${y})" role="button" tabindex="0" data-k="${item.kind}" data-id="${esc(item.id)}" aria-label="${esc([label,level,item.state].join(' '))}">
+    <title>${esc(label+' - '+item.state)}</title>
+    ${zone ? `<text font-size="32">${esc(label)}</text><circle fill="${color}" cx="10" cy="26" r="7"/><text fill="${color}" x="26" y="34" font-size="23">${esc(item.state)}</text>` :
+    `<rect x="${-w/2}" y="${-offset+12}" width="${w}" height="${offset*2}" fill="transparent"/>
+    <text text-anchor="middle" font-size="28" y="9">${level}</text>
+    <rect class="sceneBadge" x="${-w/2}" y="${offset-19}" width="${w}" height="33" rx="13"/>
+    <text text-anchor="middle" y="${offset+5}" font-size="21">${esc(label)}</text>`}
+  </g>`;
+}
+$('mapMode').onclick = () => {
+  detailedMap = !detailedMap;
+  mapZoom = 1;
+  renderMapLayers();
+};
 
 function renderMapLayers() {
   const query = $('mapSearch').value.trim().toLowerCase();
@@ -684,8 +749,13 @@ function renderMapLayers() {
   });
   const visible = new Set(matches);
   const focused = $('map').contains(document.activeElement) ? document.activeElement.dataset : null;
-  setPanel('mapFeatures', mapItems.filter(item => item.kind === 'zone' || visible.has(item))
+  const scene = !detailedMap && mapLayer === 'all' && !query && !matches.some(i => i.kind === 'incident' || (i.kind === 'maintenance' && i.points.length)) && matches.filter(sceneSlot).length === 15;
+  $('mapMode').disabled = !scene && !detailedMap;
+  $('mapMode').textContent = detailedMap ? 'City view' : 'Detailed schematic';
+  $('map').classList.toggle('cityView',scene);
+  setPanel('mapFeatures', scene ? '<image href="/static/network.png" width="1717" height="916"/>' + matches.filter(sceneSlot).map(sceneFeature).join('') : mapItems.filter(item => item.kind === 'zone' || visible.has(item))
     .map(item => renderMapFeature(item, visible.has(item))).join('') + renderZoneLabels(mapItems));
+  renderMapCamera();
   const current = mapSelection();
   let previousFocus;
   $('mapFeatures').querySelectorAll('[data-k]').forEach(feature => {
@@ -844,6 +914,7 @@ function renderMap() {
 
 function selectMapItem(kind, id, fromMap) {
   selected = [kind, id];
+  if (!sceneSlot(mapSelection())) detailedMap = true;
   if (!fromMap) {
     $('mapSearch').value = '';
     mapLayer = 'all';
@@ -1050,15 +1121,71 @@ function fillCitizenPipes() {
 }
 $('zoneSelect').addEventListener('change', fillCitizenPipes);
 const reportStatusText = status => ({received:'Received', verifying:'Checking your report', verified:'Verified', not_confirmed:'Not yet confirmed', under_review:'Under review', rejected:'Unable to accept'})[status] || words(status);
-$('reportForm').onsubmit = async e => {
-  e.preventDefault();
-  const data = Object.fromEntries(new FormData(e.target)); if (!data.asset_id) delete data.asset_id;
-  const submit = e.target.querySelector('button[type="submit"]');
+const issues = [
+  ['brand','Water is leaking near the road. When did you first notice it?'],
+  ['pipe','Where did the pipe burst? Is water still flowing?'],
+  ['gauge','When did the pressure drop? Which taps are affected?'],
+  ['waves','When did the water stop? Are nearby buildings affected?'],
+  ['flask','Describe the colour and when you noticed it.'],
+  ['alert','Describe the change in taste or smell.'],
+  ['log','What happened and when?']
+];
+const reportForm = $('reportForm');
+const descriptionField = reportForm.elements.description;
+$('issueTiles').innerHTML = Array.from($('reportCategory').options,(option,i) =>
+  `<label><input type="radio" name="issueChoice" value="${i}" ${i===0?'checked':''}><span>${icon(issues[i][0])}${esc(option.text)}</span></label>`).join('');
+function updateReportHints() {
+  descriptionField.placeholder = issues[$('reportCategory').selectedIndex][1];
+  $('lengthHint').textContent = descriptionField.value.length + ' / 500 characters';
+}
+$('issueTiles').onchange = event => {
+  $('reportCategory').selectedIndex = Number(event.target.value);
+  updateReportHints();
+};
+descriptionField.oninput = updateReportHints;
+updateReportHints();
+
+let publicSnapshot;
+function chooseDistrict(id) {
+  if ($('zoneSelect').value !== id) {
+    $('zoneSelect').value = id;
+    fillCitizenPipes();
+  }
+  showDistricts();
+}
+$('zoneSelect').addEventListener('change',showDistricts);
+$('allAreas').onclick = () => chooseDistrict('');
+$('tab-citizen').addEventListener('click',event => {
+  const area = event.target.closest('[data-district]');
+  if (area) chooseDistrict(area.dataset.district);
+});
+$('editReport').onclick = () => $('reviewReport').close();
+reportForm.onsubmit = event => {
+  event.preventDefault();
+  const fields = [$('reportCategory'),$('zoneSelect'),$('assetSelect')];
+  $('reviewBody').innerHTML = fields.map((field,i) =>
+    `<p>${['Problem','Area','Water pipe'][i]}<strong>${esc(field.selectedOptions[0].text)}</strong></p>`).join('') +
+    `<p>Details<strong>${esc(descriptionField.value.trim() || 'No additional details')}</strong></p>`;
+  $('reviewReport').showModal();
+};
+$('sendReport').onclick = async () => {
+  $('reviewReport').close();
+  const data = Object.fromEntries(new FormData(reportForm)); delete data.issueChoice; if (!data.asset_id) delete data.asset_id;
+  const submit = reportForm.querySelector('button[type="submit"]');
   submit.disabled = true;
   $('reportResult').textContent = 'Sending your report…';
   try { const r = await post('/api/citizen/reports', data);
     $('reportResult').innerHTML = `<div class="report-receipt"><strong>Thank you. Your report was received.</strong><span>Report number <b>${esc(r.report_id)}</b></span>${pill(reportStatusText(r.status), stateCls(r.status))}<small>Keep this number to check your report later.</small></div>`;
-    $('trackId').value = r.report_id; e.target.reset(); fillCitizenPipes(); refresh();
+    $('trackId').value = r.report_id; reportForm.reset(); fillCitizenPipes(); updateReportHints(); showDistricts(); refresh();
+    const follow = document.createElement('button');
+    follow.type = 'button';
+    follow.textContent = 'Track this report';
+    follow.onclick = () => {
+      $('trackId').value = r.report_id;
+      $('trackBtn').click();
+      $('trackId').scrollIntoView({block:'center'});
+    };
+    $('reportResult').append(follow);
   } catch (err) { $('reportResult').innerHTML = `<span class="bad">${esc(err.message)}</span>`; }
   finally { submit.disabled = false; }
 };
@@ -1074,9 +1201,18 @@ $('trackBtn').onclick = async () => {
 };
 $('trackId').addEventListener('keydown', event => { if (event.key === 'Enter') $('trackBtn').click(); });
 async function renderCitizen() {
-  const st = await api('/api/citizen/status');
-  setPanel('publicStatus', `<div class="public-zone-list">${st.zones.map(z => `<article class="public-zone"><div><strong>${esc(z.name)}</strong>${pill(({normal:'Normal service', advisory:'Service advisory', interrupted:'Service interrupted', reduced:'Reduced service'})[z.service_state] || words(z.service_state), stateCls(z.service_state))}</div><p>Water quality ${pill(({unknown:'Awaiting readings', safe:'Safe', unsafe:'Quality advisory'})[z.quality_state] || words(z.quality_state), stateCls(z.quality_state))}</p>${z.service_state !== 'normal' ? `<small>Estimated restoration: ${z.restoration_eta ? displayTime(z.restoration_eta) : 'Awaiting an update'}</small>` : ''}</article>`).join('')}</div>`);
-  setPanel('notices', st.notices.length ? st.notices.map(n => `<article class="public-notice"><strong>${esc(zoneName(n.zone_id))}</strong><p>${esc(friendlyDescription(n.message))}</p><small>${displayTime(n.created_at)}</small></article>`).join('') : '<div class="empty">No service interruptions have been announced.</div>');
+  publicSnapshot = await api('/api/citizen/status');
+  showDistricts();
+}
+function showDistricts() {
+  if (!publicSnapshot) return;
+  const st = publicSnapshot;
+  const selectedArea = $('zoneSelect').value;
+  $('allAreas').hidden = !selectedArea;
+  const notices = st.notices.filter(n=>!selectedArea || !n.zone_id || n.zone_id===selectedArea);
+  setPanel('districtMap',st.zones.map(z=>`<button class="districtPin" type="button" data-district="${esc(z.zone_id)}" aria-pressed="${z.zone_id===selectedArea}">${icon('map')}${esc(z.name)}</button>`).join(''));
+  setPanel('publicStatus', `<div class="public-zone-list">${st.zones.map(z => `<article class="public-zone"><button type="button" class="districtPick" data-district="${esc(z.zone_id)}" aria-pressed="${z.zone_id===selectedArea}"><strong>${esc(z.name)}</strong>${pill(({normal:'Normal service', advisory:'Service advisory', interrupted:'Service interrupted', reduced:'Reduced service'})[z.service_state] || words(z.service_state), stateCls(z.service_state))}</button><p>Water quality ${pill(({unknown:'Awaiting readings', safe:'Safe', unsafe:'Quality advisory'})[z.quality_state] || words(z.quality_state), stateCls(z.quality_state))}</p>${z.service_state !== 'normal' ? `<small>Estimated restoration: ${z.restoration_eta ? displayTime(z.restoration_eta) : 'Awaiting an update'}</small>` : ''}</article>`).join('')}</div>`);
+  setPanel('notices', notices.length ? notices.map(n => `<article class="public-notice"><strong>${esc(zoneName(n.zone_id))}</strong><p>${esc(friendlyDescription(n.message))}</p><small>${displayTime(n.created_at)}</small></article>`).join('') : '<div class="empty">No service interruptions have been announced.</div>');
 }
 
 let adminReports = [];
@@ -1365,3 +1501,6 @@ $('resetBtn').onclick = async () => {
 };
 navigate(location.hash.slice(1), {writeHistory: false});
 setInterval(() => { if (!document.hidden && activeTab !== 'log') refresh(); }, 2500);
+$('citySummary').addEventListener('click', event => {
+  if (event.target.closest('[data-go]')) navigate('map', {focus:true});
+});
