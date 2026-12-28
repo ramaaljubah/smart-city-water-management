@@ -18,11 +18,12 @@ let S = null, activeTab = 'dashboard', selected = null;
 /* ---------------- application shell ---------------- */
 const navButtons = Array.from(document.querySelectorAll('.tabs button'));
 const pageCopy = {
-  dashboard: ['Overview Dashboard', 'Monitor your water network, service conditions, incidents, and operational activities.'],
+  dashboard: ['Water dashboard', 'See water service conditions, the city network and recent activity at a glance.'],
+  admin: ['Admin panel', 'Manage incidents, citizen reports, repairs and water operations.'],
   map: ['Network Map', 'Inspect pipes, tanks, hydrants, roads, incidents, and maintenance activity across the simulated city.'],
   monitoring: ['Water Monitoring', 'Inspect pipe readings, water quality, storage, and service conditions by zone.'],
   incidents: ['Incidents & Maintenance', 'Review detected incidents and manage water network repairs.'],
-  citizen: ['Citizen Services', 'Submit and track water reports, and check public service notices.'],
+  citizen: ['Citizen portal', 'Report a water problem, check your area and track your request.'],
   agents: ['AI Agents', 'Review agent responsibilities, decisions, and collaboration.'],
   integrations: ['Sector Integrations', 'Monitor partner contracts, message outcomes, and scenario evidence.'],
   simulation: ['Simulation Lab', 'Run crisis scenarios and submit synthetic readings through the existing agents.'],
@@ -52,6 +53,8 @@ function navigate(tab, {writeHistory = true, focus = false, target} = {}) {
   const next = navButtons.find(button => button.dataset.tab === tab) || navButtons[0];
   const changed = activeTab !== next.dataset.tab;
   activeTab = next.dataset.tab;
+  document.body.classList.toggle('citizen-view', activeTab === 'citizen');
+  $('resetBtn').hidden = !['admin', 'simulation'].includes(activeTab);
   for (const button of navButtons) {
     button.classList.toggle('active', button === next);
     if (button === next) button.setAttribute('aria-current', 'page');
@@ -67,7 +70,9 @@ function navigate(tab, {writeHistory = true, focus = false, target} = {}) {
   setMobileMenu(false);
   if (focus) {
     window.scrollTo(0, 0);
-    (target ? $(target) : $('pageTitle')).focus();
+    const focusTarget = target ? $(target) : $('pageTitle');
+    focusTarget.focus();
+    if (target) focusTarget.scrollIntoView({block: 'center', behavior: 'smooth'});
   }
   if (S) renderStateView();
   return refresh(true);
@@ -251,7 +256,7 @@ $('qualityOverview').addEventListener('change', event => {
 
 function renderTanks() {
   return S.tanks.map(tank => `<div class="storage-row">
-    <div><strong>${esc(zoneName(tank.zone_id))}</strong><span>${esc(tank.tank_id)}</span></div>
+    <div><strong>${esc(zoneName(tank.zone_id))}</strong><span>Storage tank ${esc(tank.tank_id.split('-').at(-1))}</span></div>
     ${tankMeasured(tank) ? `<b>${number(tankPercent(tank), 0)}%</b>
       <progress max="${tank.capacity_m3}" value="${tank.level_m3}" aria-label="${esc(tank.tank_id)} storage level"></progress>
       <small>${number(tank.level_m3)} / ${number(tank.capacity_m3)} m³</small>` : '<small>Data unavailable</small>'}
@@ -279,6 +284,10 @@ function renderDistribution() {
 function incidentTable(incidents, detail = false) {
   if (!incidents.length) return empty(detail ? 'No incidents have been recorded.' : 'No active incidents across the network.');
   const type = kind => ({leak: 'Pipe leak', quality: 'Water quality'}[kind] || words(kind));
+  if (!detail) return table(['Problem', 'Area', 'Severity', 'Status', 'Updated'], incidents.map(incident => [
+    esc(type(incident.kind)), esc(zoneName(incident.zone_id)), pill(words(incident.severity), stateCls(incident.severity)),
+    pill(words(incident.status), incident.status === 'open' ? 'warn' : stateCls(incident.status)), displayTime(incident.updated_at || incident.created_at),
+  ]));
   return table(['Reference', 'Type', 'Affected Zone', 'Severity', 'Status', 'Detection Source', 'Last Updated'], incidents.map(incident => [
     `<span class="incident-ref">${esc(incident.incident_id)}</span>`,
     esc(type(incident.kind)),
@@ -291,6 +300,7 @@ function incidentTable(incidents, detail = false) {
 }
 
 function renderDashboard() {
+  renderNetworkOverview();
   renderKpis();
   renderPerformance();
   renderQualityOverview();
@@ -357,7 +367,7 @@ function renderIntegrationSummary(integrations, messages, health) {
       note = failed ? 'Latest inbound message failed' : 'Valid inbound partner activity';
     }
     return `<div class="sector-row"><span class="metric-icon">${icon(sectorIcon)}</span>
-      <span class="sector-name"><b>${label}</b> <span class="relationship-id">${id}</span><small>${note}</small></span>
+      <span class="sector-name"><b>${label}</b><small>${note}</small></span>
       ${pill(status, 'status-dot ' + tone)}
     </div>`;
   });
@@ -375,9 +385,9 @@ function renderRecentActivity(data, tasks) {
     const relatedIncident = item.incident_id || (item.correlation_id
       && S.incidents.find(incident => incident.correlation_id === item.correlation_id)?.incident_id);
     const task = item.correlation_id && tasks.find(entry => entry.correlation_id === item.correlation_id);
-    const related = relatedIncident || (task && words(task.task_type.split('.').slice(1).join(' ').replace(/-/g, ' ')));
+    const related = relatedIncident ? 'Incident update' : (task && words(task.task_type.split('.').slice(1).join(' ').replace(/-/g, ' ')));
     let description = (item.summary || item.reason || '').replace(/\s*\{[^{}]*\}/g, '').trim().replace(/:\s*$/, '');
-    for (const zone of S.zones) description = description.replaceAll(zone.zone_id, zone.name);
+    description = friendlyDescription(description);
     const status = item.status || item.decision;
     const tone = ({sending: 'info', waiting: 'warn', HOLD: 'warn', REJECTED: 'bad', QUALITY_ALERT: 'bad'}[status] || stateCls(status));
     const label = status === 'sending' ? 'Hand-off sent' : words(status.toLowerCase());
@@ -386,6 +396,14 @@ function renderRecentActivity(data, tasks) {
       <small>${displayTime(item.created_at)}${related ? ' · ' + esc(related) : ''}</small>
     </div>${pill(label, tone)}</div>`;
   }).join('')}</div>`);
+}
+
+function friendlyDescription(text) {
+  let description = String(text || '');
+  for (const zone of S.zones) description = description.replaceAll(zone.zone_id, zone.name);
+  for (const pipe of S.pipes) description = description.replaceAll(pipe.asset_id, `Water pipe ${pipe.asset_id.split('-').at(-1)}`);
+  for (const incident of S.incidents) description = description.replaceAll(incident.incident_id, incident.kind === 'leak' ? 'the reported leak' : 'the water quality alert');
+  return description;
 }
 
 async function renderOverviewExtras() {
@@ -409,10 +427,11 @@ async function renderOverviewExtras() {
 
 /* ---------------- network map ---------------- */
 const MAP_BOUNDS = {latMin: 31.507, latMax: 31.555, lonMin: 35.083, lonMax: 35.131, width: 900, height: 640};
-const mapPoint = ({lat, lon}) => [
-  (lon - MAP_BOUNDS.lonMin) / (MAP_BOUNDS.lonMax - MAP_BOUNDS.lonMin) * MAP_BOUNDS.width,
-  (MAP_BOUNDS.latMax - lat) / (MAP_BOUNDS.latMax - MAP_BOUNDS.latMin) * MAP_BOUNDS.height,
-];
+const mapPoint = ({lat, lon}) => {
+  const east = (lon - MAP_BOUNDS.lonMin) / (MAP_BOUNDS.lonMax - MAP_BOUNDS.lonMin) * MAP_BOUNDS.width;
+  const south = (MAP_BOUNDS.latMax - lat) / (MAP_BOUNDS.latMax - MAP_BOUNDS.latMin) * MAP_BOUNDS.height;
+  return [510 + .79 * (east - south), 35 + .46 * (east + south)];
+};
 const mapLine = geometry => (geometry?.coordinates || []).map(([lon, lat]) => mapPoint({lat, lon}));
 const MAP_TYPES = {
   zone: ['Service zone', 'zones'], pipe: ['Water pipe', 'pipe'], tank: ['Storage tank', 'storage'],
@@ -498,9 +517,13 @@ const mapMeasure = (value, unit) => Number.isFinite(value) ? `${number(value, 3)
 const mapTime = time => time ? displayTime(time) : '';
 
 function zoneLabelBox(zone) {
-  const {left, top} = mapBox(zone.points);
-  const width = Math.max(zone.label.length * 13, zone.state.length * 8.5 + 13);
-  return {left: left + 17, right: left + 17 + width, top: top + 4, bottom: top + 48};
+  const [x, y] = zone.points.reduce((a, b) => a[1] < b[1] ? a : b);
+  const width = Math.max(zone.label.length * 9, zone.state.length * 7 + 13);
+  const sharedBoundary = mapItems.some(item => item.kind === 'zone' && item !== zone && insideMapZone([x, y - 12], item.points));
+  const anchor = sharedBoundary ? zone.points.reduce((a, b) => a[0] < b[0] ? a : b) : [x, y];
+  const left = sharedBoundary ? anchor[0] - width - 10 : anchor[0] - width / 2;
+  const top = sharedBoundary ? anchor[1] - 19 : anchor[1] - 40;
+  return {left, right: left + width, top, bottom: top + 38, anchor};
 }
 
 function insideMapZone([x, y], polygon) {
@@ -521,14 +544,14 @@ function placeMapMarkers() {
   for (const marker of markers) {
     const point = marker.points[0];
     const candidates = [point];
-    for (const distance of [26, 42, 58]) {
+    for (const distance of [35, 57, 80]) {
       for (const angle of [0, -Math.PI / 2, Math.PI, Math.PI / 2, -Math.PI / 4, Math.PI / 4, -3 * Math.PI / 4, 3 * Math.PI / 4]) {
         candidates.push([point[0] + Math.cos(angle) * distance, point[1] + Math.sin(angle) * distance]);
       }
     }
     const available = candidates.filter(([x, y]) => {
       const coversLabel = labels.some(label => x + 16 > label.left && x - 16 < label.right && y + 16 > label.top && y - 16 < label.bottom);
-      return !coversLabel && placed.every(([px, py]) => Math.hypot(x - px, y - py) >= 42);
+      return !coversLabel && placed.every(([px, py]) => Math.hypot(x - px, y - py) >= 58);
     });
     const polygon = zones.get(marker.zoneIds[0])?.points;
     marker.markerPosition = (polygon && available.find(candidate => insideMapZone(candidate, polygon))) || available[0] || point;
@@ -545,7 +568,7 @@ function renderMapCamera() {
   const coordinates = mapItems.flatMap(item => item.markerPosition ? [...item.points, item.markerPosition] : item.points);
   const bounds = coordinates.length ? mapBox(coordinates) : {left: 0, top: 0, right: MAP_BOUNDS.width, bottom: MAP_BOUNDS.height};
   const naturalW = Math.max(180, bounds.right - bounds.left) + 94;
-  const naturalH = Math.max(145, bounds.bottom - bounds.top) + 86;
+  const naturalH = Math.max(145, bounds.bottom - bounds.top) + 142;
   const aspect = 900 / 640;
   const width = Math.max(naturalW, naturalH * aspect) / mapZoom;
   const height = width / aspect;
@@ -569,33 +592,84 @@ function renderMapFeature(item, interactive) {
   const control = interactive ? `role="button" tabindex="0" data-k="${kind}" data-id="${esc(id)}" aria-label="${esc(name)}" aria-pressed="false"` : 'aria-hidden="true"';
   const vertices = points.map(point => point.map(value => value.toFixed(2)).join(',')).join(' ');
   if (shape === 'area') {
-    const {left, top} = zoneLabelBox(item);
-    return `<g class="${style}" ${control}><title>${esc(name)}</title><polygon class="map-zone-shape" points="${vertices}"/>
-      <g class="map-zone-label" transform="translate(${left} ${top + 20})" aria-hidden="true">
-        <text>${esc(label)}</text><circle cy="18" r="3.2" cx="3.5"/><text class="map-zone-state" x="13" y="22">${esc(state)}</text>
-      </g></g>`;
+    return `<g class="${style}" ${control}><title>${esc(name)}</title><polygon class="map-zone-base" points="${vertices}" transform="translate(0 9)"/><polygon class="map-zone-shape" points="${vertices}"/></g>`;
   }
   if (shape === 'line') {
     return `<g class="${style}" ${control}><title>${esc(name)}</title>
       <polyline class="map-line-hit" points="${vertices}"/><polyline class="map-line-underlay" points="${vertices}"/>
-      <polyline class="map-line-stroke" points="${vertices}"/></g>`;
+      <polyline class="map-line-stroke" points="${vertices}"/>${kind === 'pipe' ? `<polyline class="map-pipe-shine" points="${vertices}"/><polyline class="map-flow-pulse" points="${vertices}"/>${[points[0], points.at(-1)].map(([x,y]) => `<circle class="map-pipe-joint" cx="${x}" cy="${y}" r="5"/>`).join('')}` : ''}</g>`;
   }
   const [x, y] = item.markerPosition || points[0];
   const dx = points[0][0] - x;
   const dy = points[0][1] - y;
+  const equipment = renderEquipment(item);
   const badge = kind === 'incident'
     ? '<path class="map-marker-body" d="M0-21 18-11v22L0 21l-18-10v-22z"/>' : '<rect class="map-marker-body" x="-14" y="-14" width="28" height="28" rx="8"/>';
   return `<g class="${style}" ${control} transform="translate(${x} ${y})"><title>${esc(name)}</title>
     ${dx || dy ? `<path class="map-marker-leader" d="M0 0 ${dx} ${dy}"/><circle class="map-marker-anchor" cx="${dx}" cy="${dy}" r="2.5"/>` : ''}
-    <circle class="map-marker-hit" r="${kind === 'incident' ? 21 : 17}"/><circle class="map-marker-ring" r="24"/>${badge}
-    <use class="map-marker-icon" href="#i-${marker}" x="-10" y="-10" width="20" height="20"/>
-    ${kind === 'depot' ? '<text class="map-depot-label" x="19" y="-9">Depot</text>' : ''}</g>`;
+    <circle class="map-marker-hit" r="${equipment ? 32 : 21}"/><circle class="map-marker-ring" r="${equipment ? 32 : 24}"/>
+    ${equipment || `${badge}<use class="map-marker-icon" href="#i-${marker}" x="-10" y="-10" width="20" height="20"/>`}
+    ${equipment ? `<text class="equipment-label" y="30" text-anchor="middle">${esc(kind === 'depot' ? 'Depot' : label.replace('Dedicated hydrant', 'Hydrant'))}</text>` : ''}</g>`;
 }
+
+function renderZoneLabels(items) {
+  return items.filter(item => item.kind === 'zone').map(item => {
+    const {left, right, top, anchor} = zoneLabelBox(item);
+    const leader = anchor[0] > right ? `<path class="zone-label-leader" d="M${right} ${top + 19} L${anchor[0]} ${anchor[1]}"/>` : '';
+    return `<g class="map-feature map-kind-zone map-tone-${item.tone}" aria-hidden="true">${leader}<g class="map-zone-label" transform="translate(${left} ${top + 20})"><text>${esc(item.label)}</text><circle cy="18" r="3.2" cx="3.5"/><text class="map-zone-state" x="13" y="22">${esc(item.state)}</text></g></g>`;
+  }).join('');
+}
+
+function renderEquipment({kind, data}) {
+  if (kind === 'tank') {
+    const level = tankMeasured(data) ? Math.max(0, Math.min(100, tankPercent(data))) : 0;
+    const waterY = 14 - level * .48;
+    return `<g class="equipment"><ellipse class="equipment-shadow" cy="18" rx="31" ry="12"/>
+      <path class="equipment-shell" d="M-24-32 V10 A24 10 0 0 0 24 10 V-32Z"/>
+      <path class="equipment-water" d="M-22 ${waterY} Q0 ${waterY + 12} 22 ${waterY} V10 A22 8 0 0 1 -22 10Z"/>
+      ${[-21,-9,3].map(y => `<path class="equipment-detail" d="M-24 ${y} Q0 ${y + 14} 24 ${y}"/>`).join('')}
+      <ellipse class="equipment-top" cy="-32" rx="24" ry="10"/><ellipse class="equipment-detail" cy="-34" rx="8" ry="4"/>
+      <path class="equipment-detail" d="M8-34 V-49 L25-40 V-20"/><path class="equipment-detail" d="M-24 5 L-33 10 V18"/>
+      <text class="equipment-value" y="-13" text-anchor="middle">${tankMeasured(data) ? Math.round(level) + '%' : '—'}</text></g>`;
+  }
+  if (kind === 'pump' || kind === 'depot') {
+    return `<g class="equipment"><path class="equipment-shadow" d="M-39 7 0-15 39 7 0 30Z"/>
+      <path class="equipment-shell" d="M-34-19 0 0V23L-34 4Z"/><path class="equipment-side" d="M0 0 34-19V4L0 23Z"/><path class="equipment-top" d="M-34-19 0-39 34-19 0 0Z"/>
+      <path class="equipment-detail" d="M-25-15v17m9-12v17m9-12v17M7 2l18-10v15L7 17Z"/>
+      ${kind === 'pump' ? '<path class="equipment-pipe" d="M-34-9 -47-2v15l12 7M15-30v-12l15-8 12 8v14"/><ellipse class="equipment-top" cx="-8" cy="-20" rx="13" ry="7"/><use class="map-marker-icon" href="#i-zap" x="8" y="0" width="16" height="16"/>' : '<path class="equipment-detail" d="M-13-27 7-15 19-22 -1-34Z"/><use class="map-marker-icon" href="#i-tools" x="8" y="0" width="16" height="16"/>'}</g>`;
+  }
+  if (kind === 'hydrant') {
+    return `<g class="equipment"><ellipse class="equipment-shadow" cy="13" rx="15" ry="7"/><path class="equipment-shell" d="M-8-17V8Q0 15 8 8V-17Z"/><ellipse class="equipment-top" cy="-17" rx="9" ry="5"/><path class="equipment-pipe" d="M-8-8h-7v7h7M8-8h7v7H8"/><path class="equipment-detail" d="M-11 10Q0 17 11 10M0-22v-5"/></g>`;
+  }
+  return '';
+}
+
+function renderNetworkOverview() {
+  mapItems = makeMapItems();
+  placeMapMarkers();
+  const points = mapItems.flatMap(item => item.markerPosition ? [...item.points, item.markerPosition] : item.points);
+  if (!points.length) return;
+  const bounds = mapBox(points);
+  $('overviewNetwork').setAttribute('viewBox', `${bounds.left - 65} ${bounds.top - 80} ${bounds.right - bounds.left + 130} ${bounds.bottom - bounds.top + 140}`);
+  setPanel('overviewFeatures', mapItems.map(item => renderMapFeature(item, true)).join('') + renderZoneLabels(mapItems));
+  setPanel('heroNetworkFacts', `<span><strong>${S.zones.length}</strong> Service zones</span><span><strong>${S.pipes.length}</strong> Monitored pipes</span><span><strong>${activeIncidents().length}</strong> Open incidents</span>`);
+}
+
+function openOverviewAsset(event) {
+  const feature = event.target.closest('[data-k]');
+  if (!feature) return;
+  if (event.type === 'keydown' && !['Enter', ' '].includes(event.key)) return;
+  event.preventDefault();
+  navigate('map');
+  selectMapItem(feature.dataset.k, feature.dataset.id, false);
+}
+$('overviewNetwork').addEventListener('click', openOverviewAsset);
+$('overviewNetwork').addEventListener('keydown', openOverviewAsset);
 
 function mapListRow(item, badge) {
   return `<button type="button" class="map-list-row" ${mapPickAttributes(item)}>
     <span class="map-list-icon map-tone-${item.tone}">${icon(item.marker)}</span>
-    <span><b>${esc(item.label)}</b><small>${esc(mapZoneNames(item) || item.type)} · ${esc(item.id)}</small></span>
+    <span><b>${esc(item.label)}</b><small>${esc(mapZoneNames(item) || item.type)}</small></span>
     ${badge || icon('chevron')}
   </button>`;
 }
@@ -611,7 +685,7 @@ function renderMapLayers() {
   const visible = new Set(matches);
   const focused = $('map').contains(document.activeElement) ? document.activeElement.dataset : null;
   setPanel('mapFeatures', mapItems.filter(item => item.kind === 'zone' || visible.has(item))
-    .map(item => renderMapFeature(item, visible.has(item))).join(''));
+    .map(item => renderMapFeature(item, visible.has(item))).join('') + renderZoneLabels(mapItems));
   const current = mapSelection();
   let previousFocus;
   $('mapFeatures').querySelectorAll('[data-k]').forEach(feature => {
@@ -721,7 +795,7 @@ function renderMapDetail() {
   const techOpen = $('mapDetail').querySelector('.map-technical')?.open && $('mapDetail').querySelector('code')?.textContent === item.id;
   setPanel('mapDetail', `<div class="map-selection-heading">
     <span class="map-list-icon map-tone-${item.tone}">${icon(item.marker)}</span>
-    <div><h3>${esc(item.label)}</h3><code>${esc(item.id)}</code></div>
+    <div><h3>${esc(item.label)}</h3><small class="muted">${esc(mapZoneNames(item) || item.type)}</small></div>
   </div>
   <div class="map-selection-status">${pill(item.state, 'status-dot ' + (item.kind === 'incident' ? 'info' : item.tone))}${item.kind === 'incident' ? pill(words(item.data.severity) + ' severity', item.tone) : ''}</div>
   <dl class="map-fields">${rows.map(([label, value]) => `<div><dt>${label}</dt><dd>${value}</dd></div>`).join('')}</dl>
@@ -729,7 +803,7 @@ function renderMapDetail() {
   ${related.length ? `<div class="map-related"><h3>Related records</h3>${related.map(record => record.kind === 'maintenance'
     ? `<div class="map-related-maintenance">${mapListRow(record, pill(record.state, record.tone))}${repairButton(record.data)}</div>`
     : mapListRow(record, pill(record.state, record.tone))).join('')}</div>` : ''}
-  <details class="map-technical"><summary>Technical details</summary><pre class="json small">${esc(JSON.stringify(attributes, null, 2))}</pre></details>`);
+  <details class="map-technical"><summary>Technical details</summary><code>${esc(item.id)}</code><pre class="json small">${esc(JSON.stringify(attributes, null, 2))}</pre></details>`);
   if (techOpen) $('mapDetail').querySelector('.map-technical').open = true;
 }
 
@@ -877,13 +951,14 @@ const recoveryLabel = request => request.status === 'completed' ? '' :
 
 function renderMaintenance(id) {
   setPanel(id, S.maintenance.length ? S.maintenance.map(m => `<div class="feed it" style="display:block">
-    <div class="row"><code>${m.request_id}</code>${pill(m.status, stateCls(m.status))}${m.closure_state && m.closure_state !== 'none' ? pill('road: ' + m.closure_state, stateCls(m.closure_state)) : ''}</div>
-    <div class="muted small">${m.asset_id} · ${m.segment_id || 'no road segment'} ${m.road_state_version ? '· v' + m.road_state_version : ''} ${m.approval_ref ? '· ' + m.approval_ref : ''}</div>
+    <div class="row"><strong>${esc(zoneName(m.zone_id))}</strong>${pill(words(m.status), stateCls(m.status))}${m.closure_state && m.closure_state !== 'none' ? pill('Road ' + words(m.closure_state).toLowerCase(), stateCls(m.closure_state)) : ''}</div>
+    <div class="muted small">${esc(m.asset_id ? 'Water pipe ' + m.asset_id.split('-').at(-1) : 'Repair request')}</div>
     ${recoveryLabel(m)}${canCompleteRepair(m) ? `<button class="ghost" style="margin-top:6px" data-repair="${esc(m.request_id)}">Mark repair completed</button>` : ''}
+    <details class="map-technical"><summary>Request details</summary><p>${esc(m.request_id)} · ${esc(m.asset_id || 'No pipe')} · ${esc(m.segment_id || 'No road segment')}${m.road_state_version ? ' · v' + esc(m.road_state_version) : ''}${m.approval_ref ? ' · ' + esc(m.approval_ref) : ''}</p></details>
   </div>`).join('') : empty('No maintenance requests.'));
 }
 const pendingRepairs = new Set();
-for (const list of [$('mapDetail'), $('maintList'), $('incidentMaintenance')]) {
+for (const list of [$('mapDetail'), $('maintList'), $('incidentMaintenance'), $('adminMaintenance')]) {
   list.addEventListener('click', async event => {
     const button = event.target.closest('[data-repair]');
     if (!button) return;
@@ -918,16 +993,16 @@ async function renderAgents() {
   const act = await api('/api/activity?limit=120');
   const counts = {};
   act.activity.forEach(x => { if (x.action === 'local_handoff' && x.counterpart) { const k = short(x.agent_id) + '>' + short(x.counterpart); counts[k] = (counts[k] || 0) + 1; } });
-  const s = [`<defs><marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0,0L10,5L0,10z" fill="#40d6df"/></marker></defs>`];
+  const s = [`<defs><marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0,0L10,5L0,10z" fill="#1687eb"/></marker></defs>`];
   for (const [a, b] of LANES) {
     const [x1, y1] = POS[a], [x2, y2] = POS[b], n = counts[a + '>' + b] || 0;
     const dx = x2 - x1, dy = y2 - y1, L = Math.hypot(dx, dy), ux = dx / L, uy = dy / L, off = a === 'W5' ? 8 : -8;
-    s.push(`<line x1="${x1 + ux * 34 - uy * off}" y1="${y1 + uy * 34 + ux * off}" x2="${x2 - ux * 36 - uy * off}" y2="${y2 - uy * 36 + ux * off}" stroke="${n ? '#40d6df' : '#1d3a4f'}" stroke-width="${n ? Math.min(2 + n, 8) : 1.5}" marker-end="url(#ar)" opacity="${n ? .9 : .7}"/>`,
-      `<text x="${(x1 + x2) / 2 - uy * 16}" y="${(y1 + y2) / 2 + ux * 16}" fill="#7f9aad" font-size="11" text-anchor="middle">${n}</text>`);
+    s.push(`<line x1="${x1 + ux * 34 - uy * off}" y1="${y1 + uy * 34 + ux * off}" x2="${x2 - ux * 36 - uy * off}" y2="${y2 - uy * 36 + ux * off}" stroke="${n ? '#1687eb' : '#b7cde0'}" stroke-width="${n ? Math.min(2 + n, 8) : 1.5}" marker-end="url(#ar)" opacity="${n ? .9 : .7}"/>`,
+      `<text x="${(x1 + x2) / 2 - uy * 16}" y="${(y1 + y2) / 2 + ux * 16}" fill="#607082" font-size="11" text-anchor="middle">${n}</text>`);
   }
   for (const a of S.agents) {
-    const [x, y] = POS[a.short], c = {active: '#40d6df', waiting: '#f5b942', error: '#ff5d6c'}[a.state] || '#2b4a60';
-    s.push(`<circle cx="${x}" cy="${y}" r="32" fill="#11283a" stroke="${c}" stroke-width="2.5"/><text x="${x}" y="${y - 2}" fill="#dbe8f0" font-size="15" font-weight="700" text-anchor="middle">${a.short}</text><text x="${x}" y="${y + 14}" fill="#7f9aad" font-size="9" text-anchor="middle">${esc(a.name.split(' ')[0])}</text>`);
+    const [x, y] = POS[a.short], c = {active: '#1687eb', waiting: '#d69c3d', error: '#dc6874'}[a.state] || '#b7cde0';
+    s.push(`<circle cx="${x}" cy="${y}" r="32" fill="#eaf4ff" stroke="${c}" stroke-width="2.5"/><text x="${x}" y="${y - 2}" fill="#18334d" font-size="15" font-weight="700" text-anchor="middle">${a.short}</text><text x="${x}" y="${y + 14}" fill="#607082" font-size="9" text-anchor="middle">${esc(a.name.split(' ')[0])}</text>`);
   }
   $('lanes').innerHTML = s.join('');
   const feed = [...act.activity.map(x => ({t: x.created_at, seq: x.seq, h: `<span class="badge">${short(x.agent_id)}</span>${x.counterpart ? (x.action === 'local_handoff' ? ' → ' : ' ← ') + '<span class="badge">' + short(x.counterpart) + '</span>' : ''} ${esc(x.summary)}`})),
@@ -960,21 +1035,32 @@ async function renderIntegrations() {
 
 /* ---------------- citizen ---------------- */
 function fillSelects() {
-  const zones = S.zones.map(z => `<option value="${z.zone_id}">${esc(z.name)} (${z.zone_id})</option>`).join('');
   if (!$('zoneSelect').options.length) {
-    $('zoneSelect').innerHTML = zones; $('eduZone').innerHTML = zones;
-    $('assetSelect').innerHTML = '<option value="">—</option>' + S.pipes.map(p => `<option>${p.asset_id}</option>`).join('');
+    $('zoneSelect').innerHTML = '<option value="" disabled selected>Choose your area</option>' + S.zones.map(z => `<option value="${esc(z.zone_id)}">${esc(z.name)}</option>`).join('');
+    $('eduZone').innerHTML = S.zones.map(z => `<option value="${esc(z.zone_id)}">${esc(z.name)} (${esc(z.zone_id)})</option>`).join('');
+    fillCitizenPipes();
     $('leakPipe').innerHTML = S.pipes.map(p => `<option>${p.asset_id}</option>`).join('');
     $('qualSensor').innerHTML = Object.values(S.quality).map(reading => `<option>${esc(reading.asset_id)}</option>`).join('');
   }
 }
+function fillCitizenPipes() {
+  $('assetSelect').innerHTML = '<option value="">I don\'t know</option>' + (S?.pipes || [])
+    .filter(p => p.zone_id === $('zoneSelect').value)
+    .map(p => `<option value="${esc(p.asset_id)}">Water pipe ${esc(p.asset_id.split('-').at(-1))}</option>`).join('');
+}
+$('zoneSelect').addEventListener('change', fillCitizenPipes);
+const reportStatusText = status => ({received:'Received', verifying:'Checking your report', verified:'Verified', not_confirmed:'Not yet confirmed', under_review:'Under review', rejected:'Unable to accept'})[status] || words(status);
 $('reportForm').onsubmit = async e => {
   e.preventDefault();
   const data = Object.fromEntries(new FormData(e.target)); if (!data.asset_id) delete data.asset_id;
+  const submit = e.target.querySelector('button[type="submit"]');
+  submit.disabled = true;
+  $('reportResult').textContent = 'Sending your report…';
   try { const r = await post('/api/citizen/reports', data);
-    $('reportResult').innerHTML = `Report <code>${r.report_id}</code> — ${pill(r.status, stateCls(r.status))} <span class="muted">${esc(r.reason_code || '')}</span>`;
-    $('trackId').value = r.report_id; e.target.reset(); refresh();
+    $('reportResult').innerHTML = `<div class="report-receipt"><strong>Thank you. Your report was received.</strong><span>Report number <b>${esc(r.report_id)}</b></span>${pill(reportStatusText(r.status), stateCls(r.status))}<small>Keep this number to check your report later.</small></div>`;
+    $('trackId').value = r.report_id; e.target.reset(); fillCitizenPipes(); refresh();
   } catch (err) { $('reportResult').innerHTML = `<span class="bad">${esc(err.message)}</span>`; }
+  finally { submit.disabled = false; }
 };
 $('trackBtn').onclick = async () => {
   if (!$('trackId').value.trim()) {
@@ -983,18 +1069,32 @@ $('trackBtn').onclick = async () => {
     return;
   }
   try { const r = await api('/api/citizen/reports/' + encodeURIComponent($('trackId').value.trim()));
-    $('trackResult').innerHTML = `${pill(r.status, stateCls(r.status))} ${esc(r.classification || '')} — <span class="muted">${esc(r.reason_code || '')}</span> <span class="muted small">updated ${fmtT(r.updated_at)}</span>`;
-  } catch (err) { $('trackResult').innerHTML = `<span class="bad">${esc(err.message)}</span>`; }
+    $('trackResult').innerHTML = `<div class="report-receipt"><strong>${esc(words(r.category))} · ${esc(zoneName(r.zone_id))}</strong>${pill(reportStatusText(r.status), stateCls(r.status))}<span class="muted small">Updated ${displayTime(r.updated_at)}</span></div>`;
+  } catch (err) { $('trackResult').innerHTML = `<span class="bad">${esc(err.message === 'unknown report' ? 'We could not find that report number. Please check it and try again.' : err.message)}</span>`; }
 };
+$('trackId').addEventListener('keydown', event => { if (event.key === 'Enter') $('trackBtn').click(); });
 async function renderCitizen() {
   const st = await api('/api/citizen/status');
-  $('publicStatus').innerHTML = table(['Zone', 'Service', 'Water quality', 'Estimated restoration'], st.zones.map(z => [
-    esc(z.name), pill(z.service_state, stateCls(z.service_state)), pill(z.quality_state, stateCls(z.quality_state)),
-    z.restoration_eta ? esc(z.restoration_eta.replace('T', ' ').slice(0, 16)) : (z.service_state === 'normal' ? '—' : 'not yet available')]));
-  $('notices').innerHTML = st.notices.length ? st.notices.map(n => `<div class="it"><span class="t">${fmtT(n.created_at)}</span><span><span class="badge">${short(n.source_agent)}</span> ${esc(n.zone_id)} — ${esc(n.message)}</span></div>`).join('') : '<div class="empty">No interruptions announced.</div>';
-  const reps = await api('/api/citizen/reports');
-  $('reports').innerHTML = table(['Report', 'Origin', 'Category', 'Zone', 'Status', 'Classification', 'Reason', 'Updated'], reps.map(r => [
-    `<code>${r.report_id}</code>`, r.origin, r.category, r.zone_id, pill(r.status, stateCls(r.status)), esc(r.classification || ''), `<span class="small">${esc(r.reason_code || '')}</span>`, fmtT(r.updated_at)]));
+  setPanel('publicStatus', `<div class="public-zone-list">${st.zones.map(z => `<article class="public-zone"><div><strong>${esc(z.name)}</strong>${pill(({normal:'Normal service', advisory:'Service advisory', interrupted:'Service interrupted', reduced:'Reduced service'})[z.service_state] || words(z.service_state), stateCls(z.service_state))}</div><p>Water quality ${pill(({unknown:'Awaiting readings', safe:'Safe', unsafe:'Quality advisory'})[z.quality_state] || words(z.quality_state), stateCls(z.quality_state))}</p>${z.service_state !== 'normal' ? `<small>Estimated restoration: ${z.restoration_eta ? displayTime(z.restoration_eta) : 'Awaiting an update'}</small>` : ''}</article>`).join('')}</div>`);
+  setPanel('notices', st.notices.length ? st.notices.map(n => `<article class="public-notice"><strong>${esc(zoneName(n.zone_id))}</strong><p>${esc(friendlyDescription(n.message))}</p><small>${displayTime(n.created_at)}</small></article>`).join('') : '<div class="empty">No service interruptions have been announced.</div>');
+}
+
+let adminReports = [];
+function renderAdminReportQueue() {
+  const filter = $('reportFilter').value;
+  const reports = adminReports.filter(r => !filter || r.status === filter);
+  setPanel('reports', table(['Report number', 'Problem', 'Area', 'Status', 'Updated', 'Details'], reports.map(r => [
+    esc(r.report_id), esc(words(r.category)), esc(zoneName(r.zone_id)), pill(reportStatusText(r.status), stateCls(r.status)), displayTime(r.updated_at), `<details><summary>View</summary><p>${esc(r.description || 'No description supplied.')}</p><p class="muted small">${esc(friendlyDescription(r.reason_code || 'Awaiting review'))}</p></details>`])));
+}
+$('reportFilter').addEventListener('change', renderAdminReportQueue);
+async function renderAdmin() {
+  adminReports = await api('/api/citizen/reports');
+  const summary = [
+    ['Open incidents', activeIncidents().length, 'alert'], ['Pending repairs', S.maintenance.filter(m => m.status !== 'completed').length, 'tools'],
+    ['Reports received', adminReports.length, 'people'], ['Reports under review', adminReports.filter(r => ['received', 'verifying', 'under_review'].includes(r.status)).length, 'activity'],
+  ];
+  setPanel('adminSummary', summary.map(([label, value, name]) => `<article class="card admin-stat"><span class="action-symbol">${icon(name)}</span><div><strong>${value}</strong><span>${label}</span></div></article>`).join(''));
+  renderAdminReportQueue();
 }
 
 /* ---------------- simulation ---------------- */
@@ -1144,6 +1244,10 @@ async function renderLog() {
 /* ---------------- refresh ---------------- */
 function renderStateView() {
   if (activeTab === 'dashboard') renderDashboard();
+  if (activeTab === 'admin') {
+    renderMaintenance('adminMaintenance');
+    setPanel('adminIncidents', incidentTable(activeIncidents(), true));
+  }
   if (activeTab === 'map') renderMap();
   if (activeTab === 'monitoring') renderMonitoring();
   if (activeTab === 'incidents') {
@@ -1177,7 +1281,7 @@ function renderHeader() {
   $('netStatus').className = 'pill status-dot ' + stateCls(S.network_status);
   $('netStatus').textContent = networkLabel(S.network_status);
   $('netStatus').title = 'Network status: ' + networkLabel(S.network_status);
-  $('modeBadge').textContent = ({mock: 'Local Mock', hub: 'Live Hub'})[S.mode] || 'Mode unavailable';
+  $('modeBadge').textContent = ({mock: 'Local simulation', hub: 'Live connection'})[S.mode] || 'Mode unavailable';
   $('modeBadge').className = 'pill ' + (S.mode === 'mock' ? 'warn' : S.mode === 'hub' ? 'info' : 'mute');
   $('modeBadge').title = S.mode === 'mock' ? 'Partner responses use local mocks' : 'Integration mode: ' + words(S.mode);
   const live = S.mode !== 'mock';
@@ -1196,7 +1300,7 @@ function renderHeader() {
 
 const detailRenderers = {
   dashboard: renderOverviewExtras, agents: renderAgents, integrations: renderIntegrations,
-  citizen: renderCitizen, log: renderLog,
+  admin: renderAdmin, citizen: renderCitizen, log: renderLog,
 };
 let pendingRefresh;
 let queuedRefresh = false;
@@ -1215,7 +1319,8 @@ function refresh(force = false) {
         renderHeader();
         fillSelects();
         renderStateView();
-        await Promise.all([renderOperations(), renderRecovery()]);
+        if (activeTab !== 'citizen') await Promise.all([renderOperations(), renderRecovery()]);
+        else $('operations').hidden = true;
         if (activeTab === 'simulation' && (requested || $('scenarios').dataset.mode !== S.mode)) await renderScenarios();
         else await detailRenderers[activeTab]?.();
         if ($('loadState').dataset.tone === 'error' && $('loadState').dataset.source === 'refresh') showFeedback('', '');
